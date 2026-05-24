@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>가천대 무당이</title> 
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        /* ------------------ 공통 스타일 ------------------ */
+        body { 
+            margin: 0; padding: 0; 
+            font-family: 'Malgun Gothic', sans-serif; 
+            background-color: #f1f3f5;
+            height: 100vh;
+            display: flex; 
+            flex-direction: column;
+        }
+        /* [추가] 막차 알림 배너 스타일 */
+        #last-bus-banner {
+            display: none; /* 평소엔 숨김 */
+            background-color: #dc3545; /* 빨간색 */
+            color: white;
+            text-align: center;
+            padding: 12px;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            animation: pulseBanner 2s infinite; /* 깜빡임 효과 */
+            z-index: 2000; /* 맨 위에 표시 */
+        }
+        @keyframes pulseBanner {
+            0% { opacity: 1; background-color: #dc3545; }
+            50% { opacity: 0.9; background-color: #c82333; }
+            100% { opacity: 1; background-color: #dc3545; }
+        }
+
+        /* ------------------ 상단: 날씨 정보 (수정됨: 심플하게) ------------------ */
+        #top-status-bar {
+            padding: 10px 15px; /* 높이 약간 축소 */
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            z-index: 10;
+            display: flex;
+            justify-content: space-between; /* 양끝 정렬 */
+            align-items: center;
+        } 
+        .weather-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .weather-title {
+            font-size: 14px; font-weight: bold; color:#333;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+            background: gray;
+        }
+
+        /* ------------------ 중단: 지도 영역 ------------------ */ 
+        #map-container {
+            flex: 1; /* 남은 높이 모두 차지 (가장 중요) */
+            position: relative;
+            border-top: 2px solid #004098;
+            border-bottom: 2px solid #004098;
+        }
+        #map { width: 100%; height: 100%; }
+
+        /* 지도 위 라벨 스타일 */
+        .map-label { 
+            background: white;
+            border: 2px solid #004098;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-weight: bold;
+            font-size: 12px;
+            color: #333;
+            text-align: center;
+            width: auto;
+            min-width: 60px;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            white-space: nowrap; /* 줄바꿈 방지 */
+        }
+
+        /* 혼잡도 상태 표시 배지 */
+        .congestion-badge {
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 6px;
+            color: white;
+            margin-top: 3px;
+            line-height: 1;
+        }
+
+        /* ------------------ 버스 아이콘 및 인원수 뱃지 스타일 ------------------ */
+        .bus-marker-container {
+            position: relative; /* 뱃지 위치 기준점 */
+            width: 40px;
+            height: 40px;
+        }
+
+        .bus-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 비율 유지 */
+            filter: drop-shadow(0px 3px 2px rgba(0,0,0,0.4)); /* 그림자로 입체감 */
+        }
+
+        .passenger-badge {
+            position: absolute;
+            top: -3px;       /* 우측 상단 배치 */
+            right: -3px;
+            background-color: #ffffff;
+            border: 2px solid #004098; /* 가천대 파란색 테두리 */
+            color: #004098;
+            border-radius: 50%; /* 원형 */
+            min-width: 18px;    /* 최소 크기 */
+            height: 18px;
+            padding: 1px;
+            font-size: 11px;
+            font-weight: 800;   /* 굵게 */
+            text-align: center;
+            line-height: 16px;  /* 글자 수직 중앙 정렬 */
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+
+        /* ------------------ 하단: 식당 정보 ------------------ */
+        #bottom-panel {
+            height: 30vh; /* 지도 공간 확보를 위해 35vh -> 30vh로 약간 축소 추천 */
+            background: white;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        #lunch-scroll-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f1f3f5;
+        }
+        #lunch-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr; 
+            gap: 12px;
+        }
+        .cafeteria-card {
+            background: white;
+            border: 2px solid #004098;
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .cafeteria-title { font-weight: bold; font-size: 16px; color: #333; margin-bottom: 5px; }
+        .cafeteria-menu { font-size: 12px; color: #666; text-align: left; }
+    </style>
+</head>
+<body>
+    <div id="last-bus-banner">🚨 현재 막차 운행 중입니다! 놓치지 않게 서두르세요 🚨</div>
+    <div id="top-status-bar">
+        <div class="weather-box">
+            <span class="weather-title">현재 날씨</span>
+            <span id="weather-level-badge" class="status-badge">로딩중</span>
+            <span id="weather-temp" style="font-size: 13px; color: #555; font-weight:bold;">--°C</span>
+        </div>
+        <div style="font-size:12px; color:gray;">
+            운행중: <span id="active-bus-count" style="color:#004098; font-weight:bold;">0</span>대
+        </div>
+    </div>
+
+    <div id="map-container">
+        <div id="map"></div>
+    </div>
+
+    <div id="bottom-panel">
+        <div id="lunch-scroll-area">
+            <div id="lunch-loading" style="text-align: center; padding: 20px; color: gray;">식단 로딩중...</div>
+            <div id="lunch-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // ------------------ 1. 지도 및 노선 설정 ------------------
+        var map = L.map('map', {
+            zoomControl: false, 
+            attributionControl: false
+        }).setView([37.4505, 127.1299], 16);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19
+        }).addTo(map);
+
+        // [아이콘 설정] 흰색 버스와 빨간색 버스 구분
+        const iconRed = L.icon({
+            iconUrl: '/icons/default_bus.png',
+            iconSize: [35, 35], 
+            iconAnchor: [17, 17]
+        });
+
+        const iconWhite = L.icon({ // 흰 무당이(기본)
+            iconUrl: '/icons/lunch_bus.png',
+            iconSize: [35, 35],
+            iconAnchor: [17, 30],
+            popupAnchor: [0, -30]
+        });
+
+        // 버스 경로 좌표 (기존 좌표 유지)
+        var busRouteCoords = [
+            [37.450983, 127.127464], [37.450786, 127.127474], [37.450426, 127.127623], [37.450418, 127.127690],
+            [37.450370, 127.127870], [37.450347, 127.128077], [37.450032, 127.129233], [37.449908, 127.129731],
+            [37.449889, 127.129785], [37.449892, 127.129871], [37.449930, 127.129929], [37.450012, 127.129994],
+            [37.450582, 127.130241], [37.450899, 127.130335], [37.450882, 127.130319], [37.450940, 127.130360],
+            [37.450946, 127.130389], [37.450996, 127.130476], [37.451029, 127.130543], [37.451154, 127.130843],
+            [37.452123, 127.131391], [37.452151, 127.131412], [37.452243, 127.131526], [37.452292, 127.131680],
+            [37.452481, 127.132171], [37.453018, 127.133602], [37.453172, 127.133779], [37.453450, 127.134142],
+            [37.453517, 127.134284], [37.453573, 127.134522], [37.453700, 127.134692], [37.453715, 127.134705],
+            [37.453810, 127.134777], [37.453973, 127.134828], [37.454118, 127.134833], [37.454331, 127.134808],
+            [37.455065, 127.134729], [37.455504, 127.134697], [37.455424, 127.134538], [37.455217, 127.134556],
+            [37.455125, 127.134651], [37.454824, 127.134685], [37.454112, 127.134768], [37.454021, 127.134760],
+            [37.453830, 127.134706], [37.453751, 127.134639], [37.453737, 127.134622], [37.453618, 127.134434],
+            [37.453460, 127.134072], [37.453372, 127.133955], [37.453169, 127.133681], [37.453020, 127.133482],
+            [37.452616, 127.132400], [37.452382, 127.131854], [37.452298, 127.131429], [37.451990, 127.131227],
+            [37.452038, 127.131096], [37.452331, 127.130893], [37.452588, 127.130667], [37.452617, 127.130448],
+            [37.452549, 127.130197], [37.452428, 127.129947], [37.452057, 127.129465], [37.451929, 127.128773],
+            [37.451921, 127.128733], [37.451882, 127.128401], [37.451754, 127.127435], [37.451513, 127.127478],
+            [37.451064, 127.127468], [37.450983, 127.127464]
+        ]; 
+        
+        // 경로 그리기 (기존 유지)
+        const blackCoords1 = busRouteCoords.slice(38, 40);
+        const blackCoords2 = busRouteCoords.slice(66, 70);
+        const redCoords    = busRouteCoords.slice(0, 39);
+        const blueCoords   = busRouteCoords.slice(39, 67);
+        L.polyline(blackCoords1, { color: 'black', weight: 6, opacity: 0.8, lineJoin: 'round' }).addTo(map);
+        L.polyline(blackCoords2, { color: 'black', weight: 6, opacity: 0.8, lineJoin: 'round' }).addTo(map);
+        L.polyline(redCoords,    { color: 'red',   weight: 6, opacity: 0.8, lineJoin: 'round' }).addTo(map);
+        L.polyline(blueCoords,   { color: 'blue',  weight: 6, opacity: 0.8, lineJoin: 'round' }).addTo(map);
+
+        // 정류장 설정
+        const stationConfigs = [
+            {lat: 37.450983, lng: 127.127464, name: '반도체<br>대학', anchor: [70, 15]},
+            {lat: 37.452292, lng: 127.131680, name: '교육<br>대학원', anchor: [70, 15]},
+            {lat: 37.453573, lng: 127.134522, name: '운동장<br>입구', anchor: [70, 15]},
+            {lat: 37.455424, lng: 127.134538, name: 'IT대학<br>(도착)', anchor: [70, 15]},
+            {lat: 37.455217, lng: 127.134556, name: 'IT대학<br>(출발)', anchor: [70, 15]},
+            {lat: 37.453392, lng: 127.133955, name: '무당이<br>삼거리', anchor: [70, 15]},
+            {lat: 37.452636, lng: 127.132400, name: '중앙<br>도서관', anchor: [70, 15]},
+            {lat: 37.451921, lng: 127.128733, name: '예술<br>대학', anchor: [70, 15]},
+            {lat: 37.451754, lng: 127.127435, name: '글로벌<br>센터', anchor: [70, 15]},
+        ];
+
+        // ------------------ 2. 정류장 & 혼잡도 표시 (수정: /api/waiting 연동 버전) ------------------
+        let stationMarkers = [];
+
+        async function fetchStations() {
+            try {
+                // 1. Python 스크립트가 넣어주는 대기 인원/혼잡도 API
+                const response = await fetch('/api/waiting');
+                let congestionMap = {};
+                let isApiSuccess = false;
+
+                if (response.ok) {
+                    const result = await response.json();
+                    const stationList = Array.isArray(result) ? result : (result.data || []);
+
+                    if (stationList.length > 0) {
+                        stationList.forEach(st => {
+                            // DB 컬럼: name, waiting_count, level_label
+                            if (st.waiting_count !== null && st.level_label) {
+                                congestionMap[st.name] = st.level_label;
+                            }
+                        });
+                        isApiSuccess = true;
+                    }
+                }
+
+                // 2. 기존 마커 제거
+                stationMarkers.forEach(marker => map.removeLayer(marker));
+                stationMarkers = [];
+
+                // 3. 정류장 라벨 다시 그림
+                stationConfigs.forEach(config => {
+                    const { lat, lng, name, anchor } = config;
+
+                    // <br> 제거 + 공백 제거해서 DB의 name과 맞추기
+                    const cleanName = name
+                        .replace('<br>', '')
+                        .replace(/\s/g, '');
+
+                    const congestionLevel =
+                        congestionMap[cleanName] || congestionMap[name] || null;
+
+                    let badgeColor = '#808080';
+                    let statusText = '데이터 없음';
+
+                    if (isApiSuccess && congestionLevel) {
+                        switch (congestionLevel) {
+                            case '혼잡':
+                                badgeColor = '#dc3545';
+                                statusText = '혼잡';
+                                break;
+                            case '보통':
+                                badgeColor = '#ffc107';
+                                statusText = '보통';
+                                break;
+                            case '양호':
+                                badgeColor = '#007bff';
+                                statusText = '양호';
+                                break;
+                            default:
+                                badgeColor = '#808080';
+                                statusText = '데이터 없음';
+                        }
+                    }
+
+                    const congestionHtml =
+                        `<div class="congestion-badge" style="background-color: ${badgeColor};">${statusText}</div>`;
+                    const labelHtml =
+                        `<div class="map-label"><span>${name}</span>${congestionHtml}</div>`;
+
+                    const customLabelIcon = L.divIcon({
+                        className: 'custom-label-wrapper',
+                        html: labelHtml,
+                        iconSize: null,
+                        iconAnchor: anchor
+                    });
+
+                    const marker = L.marker([lat, lng], {
+                        icon: customLabelIcon,
+                        zIndexOffset: 1000
+                    }).addTo(map);
+
+                    stationMarkers.push(marker);
+                });
+
+            } catch (error) {
+                console.error("정류장 대기 현황 업데이트 실패:", error);
+            }
+        }
+
+        // ------------------ 3. [핵심] 다중 버스 위치 관리 ------------------
+        const busMarkers = {}; 
+
+        // [아이콘 공장] 색상(isRed)과 인원수(count)를 받아서 -> HTML 아이콘을 만들어주는 함수
+        function createBusIcon(isRed, count) {
+            const redBusUrl   = '/icons/default_bus.png';
+            const whiteBusUrl = '/icons/lunch_bus.png';
+            const targetUrl   = isRed ? redBusUrl : whiteBusUrl;
+
+            const htmlContent = `
+                <div class="bus-marker-container">
+                    <img src="${targetUrl}" class="bus-img" style="${isRed ? 'filter: hue-rotate(0deg);' : ''}"> 
+                    <div class="passenger-badge">${count}</div>
+                </div>
+            `;
+
+            return L.divIcon({
+                className: 'custom-bus-marker',
+                html: htmlContent,
+                iconSize: [40, 40],
+                iconAnchor: [20, 35],
+                popupAnchor: [0, -40]
+            });
+        }
+
+        async function fetchBusData() {
+            try {
+                const response   = await fetch('/api/bus/info'); 
+                const jsonResult = await response.json();
+                
+                if (jsonResult.success && jsonResult.data) {
+                    const buses        = jsonResult.data; 
+                    const activeBusIds = new Set(); 
+
+                    // 상단 운행 대수 업데이트
+                    const countEl = document.getElementById('active-bus-count');
+                    if (countEl) countEl.innerText = buses.length;
+
+                    buses.forEach(bus => {
+                        const busId = bus.bus_id; 
+                        activeBusIds.add(busId);
+                        
+                        const isLunchMode = bus.is_lunch_mode === true; 
+                        const isRedBus    = (busId !== "Gachon-Bus-105");
+                        
+                        let popupContent = `<div style="text-align:center; font-weight:bold;">버스 ${busId}호<br>탑승: ${bus.passenger_count || 0}명</div>`;
+                        if (isLunchMode) {
+                            popupContent = `<div style="text-align:center; color:red; font-weight:bold;">운행시간이<br>아닙니다</div>`;
+                        }
+
+                        const passengerCount = bus.passenger_count || 0; 
+                        const newIcon        = createBusIcon(isRedBus, passengerCount);
+
+                        if (busMarkers[busId]) {
+                            const marker = busMarkers[busId];
+                            marker.setLatLng([bus.current_lat, bus.current_lng]);
+                            marker.setIcon(newIcon);
+                            marker.setZIndexOffset(2000);
+                            
+                            if (marker.getPopup()) {
+                                marker.setPopupContent(popupContent);
+                            } else {
+                                marker.bindPopup(popupContent);
+                            }
+
+                        } else {
+                            const newMarker = L.marker([bus.current_lat, bus.current_lng], {
+                                icon: newIcon,
+                                zIndexOffset: 2000 
+                            })
+                            .bindPopup(popupContent)
+                            .addTo(map);
+                            
+                            busMarkers[busId] = newMarker;
+                        }
+                    });
+
+                    // [DELETE] 사라진 버스 제거
+                    for (const existingId in busMarkers) {
+                        if (!activeBusIds.has(Number(existingId)) && !activeBusIds.has(String(existingId))) {
+                            map.removeLayer(busMarkers[existingId]); 
+                            delete busMarkers[existingId];
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error("버스 데이터 수신 중 오류:", error);
+            }
+        }
+
+        // [추가] 막차 정보 가져오기 함수
+        async function fetchLastBus() {
+            try {
+                const response = await fetch('/api/bus/last'); 
+                const data     = await response.json();
+                
+                const banner = document.getElementById('last-bus-banner');
+                
+                console.log("막차 데이터 확인:", data); // 브라우저 콘솔(F12)에서 확인용
+                if (data.isLastBus === true) { 
+                    banner.style.display = 'block';
+                } else {
+                    banner.style.display = 'none';
+                }
+            } catch (e) {
+                console.error("막차 정보 조회 실패:", e);
+                const banner = document.getElementById('last-bus-banner');
+                if (banner) banner.style.display = 'none';
+            }
+        }
+
+        // ------------------ 4. 날씨 및 학식 (기존 로직 유지) ------------------
+        async function fetchWeather() {
+            try {
+                const response = await fetch('/api/weather/bus-status');
+                const data     = await response.json();
+                
+                const levelBadge = document.getElementById('weather-level-badge');
+                const tempText   = document.getElementById('weather-temp');
+
+                if (data.level) {
+                    levelBadge.innerText = data.level;
+                    switch (data.level) {
+                        case '정상': levelBadge.style.background = '#28a745'; break;
+                        case '주의': levelBadge.style.background = '#ffc107'; break;
+                        case '지연': levelBadge.style.background = '#dc3545'; break;
+                        default:     levelBadge.style.background = 'gray';
+                    }
+                }
+                if (data.temp) {
+                    tempText.innerText = `${data.temp}°C`;
+                }
+            } catch (e) { 
+                console.error('날씨 정보 조회 실패:', e); 
+            }
+        }
+
+        async function fetchLunch() {
+            try {
+                const response  = await fetch('/api/lunch/all');
+                const result    = await response.json();
+                const container = document.getElementById('lunch-container');
+                const loading   = document.getElementById('lunch-loading');
+
+                if (result.success) {
+                    loading.style.display = 'none';
+                    container.innerHTML   = '';
+
+                    const cafeterias = result.data.cafeterias;
+                    for (const [key, info] of Object.entries(cafeterias)) {
+                        let menuHtml = (info.menus && info.menus.length > 0)
+                            ? `<ul style="padding-left:15px; margin:5px 0;">${info.menus
+                                .slice(0,3)
+                                .map(m => `<li>${m}</li>`)
+                                .join('')}</ul>`
+                            : `<p style="color:#aaa;">메뉴 없음</p>`;
+                        
+                        const card = document.createElement('div');
+                        card.className = 'cafeteria-card';
+                        card.innerHTML = `
+                            <div class="cafeteria-title">${info.name}</div>
+                            <div class="cafeteria-menu">${menuHtml}</div>`;
+                        container.appendChild(card);
+                    }
+                }
+            } catch (e) {
+                console.error('학식 정보 조회 실패:', e);
+                document.getElementById('lunch-loading').innerText = '정보 없음';
+            }
+        }
+
+        // ------------------ 실행 ------------------
+        fetchStations();
+        fetchWeather();
+        fetchLunch();
+        fetchBusData(); 
+        fetchLastBus(); 
+        
+        setInterval(fetchBusData, 1000);    // 1초 간격 (버스 위치)
+        setInterval(fetchStations, 10000);  // 10초 간격 (정류장 혼잡도)
+        setInterval(fetchWeather, 300000);  // 5분 간격 (날씨)
+        setInterval(fetchLastBus, 60000);   // 1분 간격 (막차 체크)
+
+    </script>
+</body>
+</html>
