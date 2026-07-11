@@ -8,17 +8,13 @@ const updateBusLocation = async (req, res) => {
         longitude, 
         current_passengers: currentPassengers,
         is_lunch_mode: isLunchMode
-    } = req.body;
-    if (!busId || latitude == null || longitude == null || currentPassengers == null || isLunchMode == null) {
-
-        return res.status(400).json({ error: "Missing required fields: busId, latitude, longitude, current_passengers, is_lunch_mode." });
-    }
+    } = req.validatedBody;
     try {
         const result = await busService.handleLocationUpdate(
             busId,
-            parseFloat(latitude),
-            parseFloat(longitude),
-            parseInt(currentPassengers), 
+            latitude,
+            longitude,
+            currentPassengers,
             isLunchMode                  
         );
         res.status(200).json({ success: true, data: result });

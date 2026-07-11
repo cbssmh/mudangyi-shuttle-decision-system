@@ -3,10 +3,16 @@
 const express = require('express');
 const stationController = require('../controllers/stationController');
 const waitingModel = require('../models/waitingModel');
+const {
+  stationCountSchema,
+  stationIdParamsSchema,
+  validateBody,
+  validateParams
+} = require('../validators/requestValidators');
 
 const router = express.Router();
 // POST /api/station/count: 정류장에서의 인원 계수 및 점심 모드 상태를 갱신
-router.post('/count', stationController.updatePassengerCount);
+router.post('/count', validateBody(stationCountSchema), stationController.updatePassengerCount);
 
 // [2] 웹페이지에서 "모든 정류장 혼잡도" 조회용
 // GET /api/station/status
@@ -22,9 +28,9 @@ router.get('/status', async (req, res) => {
 });
 
 // [3] 특정 정류장만 조회하고 싶을 때 (예: /api/station/status/1)
-router.get('/status/:id', async (req, res) => {
+router.get('/status/:id', validateParams(stationIdParamsSchema), async (req, res) => {
   try {
-    const stationId = req.params.id;
+    const stationId = req.validatedParams.id;
     const row = await waitingModel.getStationStatus(stationId);
     console.log('[DEBUG] /api/station/status/:id =>', row);
     if (!row) {

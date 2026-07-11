@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router(); 
 const lunchController = require('../controllers/lunchController');
-router.get('/all', lunchController.getLunch);
+const { dateQuerySchema, validateQuery } = require('../validators/requestValidators');
+router.get('/all', validateQuery(dateQuerySchema), lunchController.getLunch);
 module.exports = router;

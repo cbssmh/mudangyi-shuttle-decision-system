@@ -2,11 +2,11 @@
 const weatherService = require('../services/weatherService');
 exports.getBusStatus = async (req, res) => {
   try {
-    const { lat, lon } = req.query; 
+    const { lat, lon } = req.validatedQuery; 
 
     const result = await weatherService.getBusWeatherStatus(
-      lat ? Number(lat) : undefined,
-      lon ? Number(lon) : undefined
+      lat,
+      lon
     );
 
     res.json(result);

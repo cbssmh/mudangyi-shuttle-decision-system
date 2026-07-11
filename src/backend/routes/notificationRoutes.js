@@ -4,16 +4,16 @@ const router = express.Router();
 // 우리가 만든 모델과 서비스 가져오기
 const { addToken, getAllTokens } = require('../models/tokenModel');
 const { sendNotificationToToken } = require('../services/fcmService');
+const {
+    registerTokenSchema,
+    sendNotificationSchema,
+    validateBody
+} = require('../validators/requestValidators');
 
 // [1] 토큰 등록 API
 // (fcm.html에서 /api/register-token 으로 요청함)
-router.post('/register-token', async (req, res) => {
-    const { token, deviceInfo } = req.body;
-
-    if (!token) {
-        return res.status(400).json({ success: false, message: "Token is required" });
-    }
-
+router.post('/register-token', validateBody(registerTokenSchema), async (req, res) => {
+    const { token, deviceInfo } = req.validatedBody;
     try {
         // DB에 저장 (중복이면 업데이트)
         const result = await addToken(token, deviceInfo || null);
@@ -34,9 +34,8 @@ router.post('/register-token', async (req, res) => {
 
 // [2] 알림 전송 API (테스트용)
 // (Postman이나 cURL로 /api/send-notification 요청 시 사용)
-router.post('/send-notification', async (req, res) => {
-    const { title, body } = req.body;
-
+router.post('/send-notification', validateBody(sendNotificationSchema), async (req, res) => {
+    const { title, body } = req.validatedBody;
     try {
         // 모든 토큰 가져오기
         const tokens = await getAllTokens();

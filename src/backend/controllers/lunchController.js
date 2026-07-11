@@ -2,7 +2,7 @@
 const lunchService = require('../services/lunchService');
 const getLunch = async (req, res) => { 
     try {
-        const date = req.query.date || new Date().toISOString().slice(0, 10);
+        const date = req.validatedQuery.date || new Date().toISOString().slice(0, 10);
         const result = await lunchService.getAllLunchMenus(date);
         res.json({
             success: true, 
