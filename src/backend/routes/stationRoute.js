@@ -12,7 +12,7 @@ router.post('/count', stationController.updatePassengerCount);
 // GET /api/station/status
 router.get('/status', async (req, res) => {
   try {
-    const [rows] = await waitingModel.getAllStationsStatus();  // mysql2라면 [rows] 구조
+    const rows = await waitingModel.getAllStationsStatus();
     console.log('[DEBUG] /api/station/status =>', rows);       // 🔥 일단 콘솔로도 찍어보자
     res.json(rows);
   } catch (err) {

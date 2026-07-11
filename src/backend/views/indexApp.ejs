@@ -303,8 +303,10 @@
 
                     if (stationList.length > 0) {
                         stationList.forEach(st => {
-                            // DB 컬럼: station_name, congestion_level ('혼잡','보통','여유')
-                            congestionMap[st.station_name] = st.congestion_level;
+                            // DB columns returned by /api/waiting: name, level_label
+                            if (st.name && st.level_label) {
+                                congestionMap[st.name] = st.level_label;
+                            }
                         });
                         isApiSuccess = true;
                     }
@@ -336,9 +338,9 @@
                                 statusText = '보통';
                                 break;
                             case 'low': 
-                            case '여유':
+                            case '양호':
                                 badgeColor = '#007bff';
-                                statusText = '여유';
+                                statusText = '양호';
                                 break;
                             default:
                                 statusText = '대기중';

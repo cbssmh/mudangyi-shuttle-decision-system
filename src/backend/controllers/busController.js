@@ -1,5 +1,6 @@
 // controllers/busController.js
 const busService = require('../services/busService');
+const { getLastBusInfo: getLastBusInfoFromService } = require('../services/lastBusService');
 const updateBusLocation = async (req, res) => {
     const { 
         busId, 
@@ -38,7 +39,13 @@ const getAllBusInfo = async (req, res) => {
     }
 };
 
+const getLastBusInfo = (req, res) => {
+    const busInfo = getLastBusInfoFromService();
+    res.status(200).json(busInfo);
+};
+
 module.exports = {
     updateBusLocation,
-    getAllBusInfo
+    getAllBusInfo,
+    getLastBusInfo
 };
