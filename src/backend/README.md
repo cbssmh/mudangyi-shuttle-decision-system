@@ -126,9 +126,16 @@ PORT=65025
 DB_HOST=localhost
 DB_USER=your_db_user
 DB_PASSWORD=your_db_password
-DB_DATABASE=your_db_name
+DB_DATABASE=mudangyi
 DB_PORT=3306
 OPENWEATHER_API_KEY=YOUR_API_KEY
+```
+
+From the repository root, initialize the local MySQL schema and sample data. The SQL files create and use the backend's default database name, `mudangyi`; if `DB_DATABASE` uses another name, update the SQL files before loading them.
+
+```bash
+mysql -u root -p < database/schema.sql
+mysql -u root -p < database/seed.sql
 ```
 
 Firebase Admin SDK credentials are loaded from `config/serviceAccountKey.json`. Use `config/serviceAccountKey-example.json` as the template. The browser token test page also requires Firebase Web SDK values in `public/fcm.html` and `public/firebase-messaging-sw.js`.

@@ -406,9 +406,16 @@ PORT=65025
 DB_HOST=localhost
 DB_USER=your_db_user
 DB_PASSWORD=your_db_password
-DB_DATABASE=your_db_name
+DB_DATABASE=mudangyi
 DB_PORT=3306
 OPENWEATHER_API_KEY=your_openweather_api_key
+```
+
+Initialize the local MySQL schema and sample data. The SQL files create and use the backend's default database name, `mudangyi`; if you set `DB_DATABASE` to a different value, update the database name in the SQL files before loading them.
+
+```bash
+mysql -u root -p < database/schema.sql
+mysql -u root -p < database/seed.sql
 ```
 
 For FCM, copy the example service account file and replace it with real Firebase credentials. In the current implementation, this file is required at server startup because notification routes import the FCM service:
