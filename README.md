@@ -93,7 +93,7 @@ Routes under `src/backend/routes` expose focused API groups:
 Services under `src/backend/services` hold the system's operational logic:
 
 - `busService.js` validates shuttle passenger counts before persistence.
-- `stationService.js` handles station passenger count changes and prevents impossible bus capacity states.
+- `stationService.js` handles station passenger count changes; `busModel.js` validates those changes inside the row-locked update transaction.
 - `lastBusService.js` generates an operating timetable and determines next-bus and last-bus state.
 - `weatherService.js` converts raw weather data into operational levels.
 - `lunchService.js` scrapes and normalizes cafeteria data.
@@ -125,7 +125,7 @@ Operational inputs
   - Registered FCM tokens
 
 Decision services
-  - Validate capacity and reject impossible states
+  - Validate capacity inside the station passenger-count transaction and reject impossible states
   - Determine next shuttle and last-bus urgency
   - Classify weather as normal, caution, or delay
   - Read station waiting/congestion labels and evaluate placeholder congestion status for notifications
@@ -139,7 +139,7 @@ Outputs
 
 Example decision rules:
 
-- Passenger counts are blocked when they fall below `0` or exceed the configured bus capacity of `45`.
+- Station passenger-count updates are validated inside a row-locked transaction, and counts are blocked when they fall below `0` or exceed the configured bus capacity of `45`.
 - Shuttle timetable is generated from operating rules: `08:30` to `17:30`, every `10` minutes, excluding `12:00` to `13:00`.
 - Last-bus notifications are sent only when the next bus is actually the final bus and it is within the configured urgency window.
 - Weather is classified into normal, caution, or delay using rain, snow, wind, and visibility thresholds.
@@ -366,7 +366,7 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 
 ## Future Improvements
 
-- Broaden automated tests for service-level decision rules, especially weather classification and passenger capacity validation.
+- Broaden automated tests for remaining service-level decision rules, especially weather classification.
 - Add schema migrations and documented table definitions for reproducible database setup.
 - Move notification state from process memory to persistent storage or Redis for multi-instance deployment.
 - Add caching for OpenWeather and cafeteria scraping to reduce latency and external dependency pressure.

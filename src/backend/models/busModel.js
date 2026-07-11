@@ -1,6 +1,8 @@
 // models/busModel.js
 const { getPool } = require('../config/db');
 
+const MAX_PASSENGERS = 45;
+
 /**
  * 버스의 최신 위치 및 상태를 갱신하고, 이동 이력을 저장하는 트랜잭션 로직.
  * bus_status (최신 상태)와 bus_log (이력) 테이블에 동시에 안전하게 기록합니다.
@@ -102,6 +104,16 @@ const updateBusStatusOnly = async (busId, passengerChange, isLunchMode) => {
         
         // 조회된 DB 컬럼명(passenger_count)을 사용
         const newPassengers = busStatus.passenger_count + passengerChange; 
+
+        if (newPassengers < 0 || newPassengers > MAX_PASSENGERS) {
+            await conn.rollback();
+            return {
+                success: false,
+                busId: busId,
+                newPassengers: newPassengers,
+                message: `Invalid passenger count: ${newPassengers}. Update blocked.`
+            };
+        }
 
         // 2. bus_status 업데이트
         const updateQuery = `
