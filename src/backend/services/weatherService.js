@@ -9,10 +9,10 @@ const DEFAULT_LON = 127.1299;
 // [보조 함수] 날씨 데이터를 분석해서 상태(Level)를 결정
 function decideBusStatus(weatherData) {
     // 데이터가 없을 경우 0으로 처리 (안전장치)
-    const rain1h = (weatherData.rain && weatherData.rain['1h']) || 0;
-    const snow1h = (weatherData.snow && weatherData.snow['1h']) || 0;
-    const wind = weatherData.wind.speed || 0;
-    const visibility = weatherData.visibility || 10000;
+    const rain1h = weatherData.rain?.['1h'] ?? 0;
+    const snow1h = weatherData.snow?.['1h'] ?? 0;
+    const wind = weatherData.wind?.speed ?? 0;
+    const visibility = weatherData.visibility ?? 10000;
 
     let level = '정상';
     let reason = '기상 상태 양호, 정상 운행 중입니다.';

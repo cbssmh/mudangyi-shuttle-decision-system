@@ -212,6 +212,25 @@ test('deboarding below zero fails without updating passenger count', async () =>
     assert.equal(pool.state.logs.length, 0);
 });
 
+test('deboarding exactly to zero succeeds after locked validation', async () => {
+    const pool = createLockedPool(1);
+
+    await withBusModel(pool, async (busModel) => {
+        const result = await busModel.updateBusStatusOnly('bus-1', -1, false);
+
+        assert.equal(result.busId, 'bus-1');
+        assert.equal(result.newPassengers, 0);
+        assert.equal(result.affectedRows, 1);
+    });
+
+    assert.equal(pool.state.passenger_count, 0);
+    assert.deepEqual(pool.state.selectReads, [1]);
+    assert.equal(pool.state.commits, 1);
+    assert.equal(pool.state.rollbacks, 0);
+    assert.equal(pool.state.updates.length, 1);
+    assert.equal(pool.state.logs.length, 1);
+});
+
 test('two concurrent boarding updates cannot exceed capacity', async () => {
     const pool = createLockedPool(44);
 

@@ -78,6 +78,7 @@ test('bus location validation rejects invalid ID and coordinate input', () => {
 test('passenger count validation accepts zero and positive integers only', () => {
     assert.equal(assertSchemaAccepted(busLocationSchema, validBusLocation({ current_passengers: 0 })).current_passengers, 0);
     assert.equal(assertSchemaAccepted(busLocationSchema, validBusLocation({ current_passengers: 21 })).current_passengers, 21);
+    assert.equal(assertSchemaAccepted(busLocationSchema, validBusLocation({ current_passengers: 45 })).current_passengers, 45);
 
     assertSchemaRejected(busLocationSchema, validBusLocation({ current_passengers: -1 }), 'current_passengers');
     assertSchemaRejected(busLocationSchema, validBusLocation({ current_passengers: 3.5 }), 'current_passengers');
@@ -89,11 +90,14 @@ test('station count validation accepts documented count changes and rejects malf
     assert.equal(assertSchemaAccepted(stationCountSchema, validStationCount({ countChange: 0 })).countChange, 0);
     assert.equal(assertSchemaAccepted(stationCountSchema, validStationCount({ countChange: 3 })).countChange, 3);
     assert.equal(assertSchemaAccepted(stationCountSchema, validStationCount({ countChange: -3 })).countChange, -3);
+    assert.equal(assertSchemaAccepted(stationCountSchema, validStationCount({ countChange: 45 })).countChange, 45);
+    assert.equal(assertSchemaAccepted(stationCountSchema, validStationCount({ countChange: -45 })).countChange, -45);
 
     assertSchemaRejected(stationCountSchema, validStationCount({ busId: '' }), 'busId');
     assertSchemaRejected(stationCountSchema, validStationCount({ countChange: 3.5 }), 'countChange');
     assertSchemaRejected(stationCountSchema, validStationCount({ countChange: '3abc' }), 'countChange');
     assertSchemaRejected(stationCountSchema, validStationCount({ countChange: 46 }), 'countChange');
+    assertSchemaRejected(stationCountSchema, validStationCount({ countChange: -46 }), 'countChange');
 });
 
 test('boolean validation accepts JSON booleans and rejects ambiguous values', () => {

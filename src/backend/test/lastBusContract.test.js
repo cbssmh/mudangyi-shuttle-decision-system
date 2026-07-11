@@ -74,6 +74,43 @@ test('last-bus response contains fields consumed by index.ejs', () => {
     assert.equal(typeof busInfo.serverTime, 'string');
 });
 
+test('last-bus decision reports the first bus before service starts', () => {
+    const busInfo = withMockedNow(8, 0, () => getLastBusInfo());
+
+    assert.equal(busInfo.status, 'BEFORE_FIRST');
+    assert.equal(busInfo.isLastBus, false);
+    assert.equal(busInfo.minutesToNext, 30);
+    assert.equal(busInfo.nextBusTime, '08:30');
+    assert.equal(busInfo.lastBusTime, '17:30');
+});
+
+test('last-bus decision reports normal service before a non-final bus', () => {
+    const busInfo = withMockedNow(8, 35, () => getLastBusInfo());
+
+    assert.equal(busInfo.status, 'NORMAL');
+    assert.equal(busInfo.isLastBus, false);
+    assert.equal(busInfo.minutesToNext, 5);
+    assert.equal(busInfo.nextBusTime, '08:40');
+});
+
+test('last-bus decision skips the lunch timetable gap', () => {
+    const busInfo = withMockedNow(12, 5, () => getLastBusInfo());
+
+    assert.equal(busInfo.status, 'NORMAL');
+    assert.equal(busInfo.isLastBus, false);
+    assert.equal(busInfo.minutesToNext, 55);
+    assert.equal(busInfo.nextBusTime, '13:00');
+});
+
+test('last-bus decision treats exact final departure time as last bus', () => {
+    const busInfo = withMockedNow(17, 30, () => getLastBusInfo());
+
+    assert.equal(busInfo.status, 'LAST_BUS');
+    assert.equal(busInfo.isLastBus, true);
+    assert.equal(busInfo.minutesToNext, 0);
+    assert.equal(busInfo.nextBusTime, '17:30');
+});
+
 test('last-bus response exposes unavailable next-bus fields after service ends', () => {
     const busInfo = withMockedNow(18, 0, () => getLastBusInfo());
 
