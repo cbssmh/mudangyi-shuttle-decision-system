@@ -12,8 +12,8 @@ and the design decisions made to handle them.
 - Rate limits possible under high traffic
 - API failure impacts decision logic
 
-**Solution**
-- Designed with short-term caching in mind
+**Current Handling**
+- Weather failures return a route-level weather error response
 - Future extension:
   - shared API key
   - caching layer (e.g., Redis)
@@ -29,8 +29,8 @@ and the design decisions made to handle them.
 - HTML structure changes can break scraping
 - Data may become unavailable
 
-**Solution**
-- Explicit fallback: `MENU_NOT_FOUND`
+**Current Handling**
+- Returns an empty menu list with an `error` field for the affected cafeteria
 - Classified as **non-critical feature**
 
 **Key Insight**
@@ -77,13 +77,11 @@ and the design decisions made to handle them.
 **Problem**
 - External failures can cascade into full system failure
 
-**Solution**
-- Modular architecture
-- Non-critical features fail independently:
-  - weather
-  - cafeteria
-  - notifications
-- Core functionality remains available
+**Current Handling**
+- Modular architecture separates external integrations
+- Weather API failures are returned from the weather endpoint
+- Cafeteria scraping failures are represented per cafeteria
+- Notification send failures are caught during delivery, but Firebase credentials are required when the server loads notification routes
 
 **Key Insight**
 > Systems should degrade gracefully, not fail completely

@@ -1,40 +1,40 @@
 # AI Module (Congestion Analysis)
 
-This module is responsible for analyzing station congestion using computer vision.
+This directory currently documents an experimental design for station congestion analysis using computer vision. The inference runtime is not implemented in this repository.
 
-The goal is to estimate how many people are waiting at a bus stop and convert that into a simple congestion level (Low / Medium / High) to support user decision-making.
+The planned goal is to estimate how many people are waiting at a bus stop and convert that into a simple congestion level (Low / Medium / High) to support user decision-making.
 
 ---
 
 ## Overview
 
-The AI module processes video input from a station camera and estimates the number of waiting passengers.
+The planned AI module would process video input from a station camera and estimate the number of waiting passengers.
 
-Instead of providing exact counts, the system focuses on **stable estimation and decision support**.
+Instead of targeting exact counts, the design focuses on **stable estimation and decision support**.
 
 ---
 
-## Pipeline
+## Planned Pipeline
 
 1. **Video Input**
    - CCTV or recorded station video
-   - Frame sampling applied for efficiency
+   - Frame sampling for efficiency
 
 2. **ROI (Region of Interest) Filtering**
-   - Only the bus waiting area is analyzed
-   - Removes irrelevant background (road, passersby)
+   - Only the bus waiting area would be analyzed
+   - Intended to remove irrelevant background (road, passersby)
 
 3. **Object Detection (YOLOv8n)**
-   - Pre-trained YOLOv8n model used
-   - Detects only `person` class
+   - Planned use of a pre-trained YOLOv8n model
+   - Intended to detect only the `person` class
 
 4. **Object Tracking (DeepSORT)**
-   - Assigns unique IDs to detected people
-   - Prevents double counting across frames
+   - Would assign unique IDs to detected people
+   - Intended to prevent double counting across frames
 
 5. **Counting Logic**
-   - Counts only valid IDs inside ROI
-   - Filters out moving/non-waiting people
+   - Would count only valid IDs inside ROI
+   - Would filter out moving/non-waiting people
 
 6. **Congestion Classification**
    - 0–9 → Low
@@ -46,10 +46,10 @@ Instead of providing exact counts, the system focuses on **stable estimation and
 ## Model
 
 - Model: YOLOv8n (pre-trained)
-- Runtime dependency: download or manually place the model at `models/yolov8n.pt`
+- Planned model path for experiments: `models/yolov8n.pt`
 - Dataset: COCO (person class only)
 
-The model binary is intentionally not committed to the repository. This project uses a pre-trained model for inference only, without additional training.
+The model binary is not committed to the repository. The current repository does not include AI inference code or model-loading code.
 
 Future improvement includes fine-tuning with station-specific data.
 
@@ -60,7 +60,7 @@ Future improvement includes fine-tuning with station-specific data.
 ### Why YOLOv8n?
 - Fast inference suitable for real-time processing
 - Good performance for human detection
-- Lightweight model for easy deployment
+- Lightweight model choice for possible future deployment
 
 ### Why ROI-based filtering?
 - Prevents counting unrelated people
@@ -76,18 +76,18 @@ Future improvement includes fine-tuning with station-specific data.
 
 - Uses pre-trained model (not fine-tuned)
 - Accuracy depends on camera angle and lighting
-- Real-time deployment not fully integrated (simulation-based pipeline)
+- Real-time deployment and backend integration are not implemented
 
 ---
 
 ## Role in System
 
-The AI module works as a separate analysis component:
+The planned AI module would work as a separate analysis component:
 
     Camera → AI Server → Main Server → Client
 
-- AI server returns congestion results via API
-- Main server integrates it with other data (bus, weather, etc.)
+- Planned AI server returns congestion results via API
+- Main server integration is not implemented; the current backend uses a placeholder congestion service
 
 ---
 
@@ -99,4 +99,4 @@ This module focuses on:
 - **Reducing user uncertainty**
 - **Supporting fast decision-making**
 
-It is designed to be simple, extensible, and adaptable to real-world deployment.
+The design is intended to be simple, extensible, and adaptable to future real-world deployment.

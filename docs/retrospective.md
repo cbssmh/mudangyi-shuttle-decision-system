@@ -30,7 +30,7 @@ This led to a clear separation:
 ### 1. External Dependencies
 
 - Weather API and FCM can fail anytime  
-→ Designed explicit fallback and non-blocking logic  
+→ Isolated the integrations in service modules and identified caching/fallback behavior as future work  
 
 ---
 

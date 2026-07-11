@@ -1,8 +1,8 @@
 # Mudangyi Shuttle Decision System
 
-Mudangyi is a backend-oriented decision-support system for campus shuttle operations. The project integrates shuttle status, station congestion, weather conditions, cafeteria context, and push notifications into a single operational workflow so that users can make better movement decisions under incomplete real-world information.
+Mudangyi is a backend-oriented decision-support system for campus shuttle operations. The project integrates shuttle status, station waiting/congestion status, weather conditions, cafeteria context, and push notification workflows so that users can make better movement decisions under incomplete real-world information.
 
-The system is intentionally framed as an operational recommendation service, not simply a shuttle display app. Its main engineering focus is translating fragmented signals into simple decision states such as whether service is normal, whether weather conditions require caution, whether the next bus is the last available bus, and whether congestion should influence a user's departure timing.
+The system is intentionally framed as an operational recommendation service, not simply a shuttle display app. Its main engineering focus is translating fragmented signals into simple decision states such as whether service is normal, whether weather conditions require caution, whether the next bus is the last available bus, and what station waiting/congestion state is currently reported.
 
 ## Project Overview
 
@@ -10,7 +10,7 @@ The repository contains three cooperating areas:
 
 - `src/backend`: Express-based backend API, business rules, MySQL persistence, notification orchestration, and server-rendered views.
 - `src/mobile`: Android WebView client that exposes the backend UI through a mobile shell.
-- `src/ai`: AI module design for congestion analysis using person detection and tracking.
+- `src/ai`: Experimental AI module design documentation for congestion analysis using person detection and tracking.
 
 At a system level, the backend acts as the integration and decision layer. It normalizes external data, applies rule-based operational logic, persists changing shuttle state, and exposes concise results to mobile or web clients.
 
@@ -34,9 +34,9 @@ The project explores how a backend service can reduce decision uncertainty by co
 - Schedule-based last-bus detection without requiring live GPS.
 - Weather-based operation classification using OpenWeather data.
 - Cafeteria menu aggregation through web scraping.
-- Firebase Cloud Messaging token registration and notification delivery.
-- Periodic auto-notification checks for last-bus, severe-weather, and congestion conditions.
-- AI congestion module design using YOLOv8n, ROI filtering, tracking, and congestion classification.
+- Firebase Cloud Messaging token registration and notification delivery when Firebase credentials are configured.
+- Periodic auto-notification checks for last-bus and severe-weather conditions, plus a placeholder congestion check.
+- Experimental AI congestion module design using YOLOv8n, ROI filtering, tracking, and congestion classification; the inference runtime is not implemented in this repository.
 - Android WebView client for mobile access while keeping backend logic centralized.
 
 ## System Architecture
@@ -66,8 +66,8 @@ MySQL / MariaDB
 The backend follows a layered structure:
 
 - Routes define API boundaries.
-- Controllers validate request inputs and map HTTP responses.
-- Services contain operational decision logic.
+- Controllers and route handlers perform basic request handling and map HTTP responses.
+- Services contain most operational decision logic.
 - Models isolate database access and transaction behavior.
 - External integrations are kept behind service modules.
 
@@ -75,13 +75,13 @@ The repository also separates backend, mobile, and AI responsibilities so each a
 
 ## Backend Architecture
 
-The backend is implemented with Node.js and Express. The codebase uses a controller-service-model pattern that keeps HTTP concerns separate from business logic and persistence.
+The backend is implemented with Node.js and Express. The main bus, weather, lunch, and station update flows use a controller-service-model pattern. Some simple read and notification endpoints are implemented directly in route/controller modules.
 
 ### Request Layer
 
 Routes under `src/backend/routes` expose focused API groups:
 
-- `busRoute.js`: bus location and status APIs.
+- `busRoute.js`: bus location, status, and last-bus APIs.
 - `stationRoute.js`: station passenger count updates and station status reads.
 - `waitingRoute.js`: waiting-status read APIs.
 - `weatherRoutes.js`: weather-derived shuttle operation status.
@@ -121,20 +121,20 @@ Operational inputs
   - Station waiting count
   - Shuttle timetable
   - Weather data
-  - Congestion signal
+  - Station waiting status and placeholder congestion signal
   - Registered FCM tokens
 
 Decision services
   - Validate capacity and reject impossible states
   - Determine next shuttle and last-bus urgency
   - Classify weather as normal, caution, or delay
-  - Classify station congestion
+  - Read station waiting/congestion labels and evaluate placeholder congestion status for notifications
   - Apply notification cooldown and duplicate-prevention rules
 
 Outputs
   - REST API responses for mobile/web clients
   - Server-rendered dashboard views
-  - Push notifications for time-sensitive conditions
+  - Push notifications for time-sensitive conditions when FCM is configured
 ```
 
 Example decision rules:
@@ -168,10 +168,11 @@ Example decision rules:
 
 ### AI / Congestion Analysis
 
-- YOLOv8n as a local runtime dependency for inference experiments
+- Experimental YOLOv8n-based design documentation
 - ROI-based person detection design
 - DeepSORT-style tracking concept
-- Congestion classification: low, medium, high
+- Planned congestion classification: low, medium, high
+- No deployed AI inference API or committed model binary
 
 ## API Examples
 
@@ -206,6 +207,25 @@ Example response:
 
 ```http
 GET /api/bus/info
+```
+
+### Read Last-Bus Schedule Status
+
+```http
+GET /api/bus/last
+```
+
+Example response shape:
+
+```json
+{
+  "status": "LAST_BUS",
+  "isLastBus": true,
+  "minutesToNext": 5,
+  "nextBusTime": "17:30",
+  "lastBusTime": "17:30",
+  "serverTime": "2026-05-24T08:25:00.000Z"
+}
 ```
 
 ### Update Passenger Count from Station Event
@@ -307,6 +327,7 @@ Content-Type: application/json
     │   ├── public
     │   ├── routes
     │   ├── services
+    │   ├── test
     │   └── views
     └── mobile
         └── mudangE
@@ -321,7 +342,7 @@ The mobile client is intentionally thin. It loads the backend-provided interface
 
 ### Rule-Based Logic Over Unverified Prediction
 
-The project favors conservative rules over speculative prediction. Last-bus detection is schedule-based, weather status is threshold-based, and congestion is reduced to coarse operational levels. This approach is easier to reason about, test, and explain when the system does not have full real-time telemetry.
+The project favors conservative rules over speculative prediction. Last-bus detection is schedule-based, weather status is threshold-based, and station waiting status is exposed through coarse labels from the database. The backend congestion service used by notifications is currently a placeholder. This approach is easier to reason about, test, and explain when the system does not have full real-time telemetry.
 
 ### Transactional Status and History Updates
 
@@ -329,7 +350,7 @@ Bus location updates write both the latest status and a historical log inside a 
 
 ### Critical and Non-Critical Feature Separation
 
-The system treats shuttle state, last-bus logic, weather status, and notifications as operationally important. Cafeteria scraping is useful context but not critical. This distinction informs fallback behavior and helps prevent non-critical failures from breaking the core workflow.
+The system treats shuttle state, last-bus logic, weather status, and notifications as operationally important. Cafeteria scraping is useful context but not critical; the current lunch API returns per-cafeteria error fields when scraping fails. This distinction informs fallback behavior without claiming full production-grade fault tolerance.
 
 ### Modular External Integrations
 
@@ -345,7 +366,7 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 
 ## Future Improvements
 
-- Add automated tests for service-level decision rules, especially last-bus, weather classification, and passenger capacity validation.
+- Broaden automated tests for service-level decision rules, especially weather classification and passenger capacity validation.
 - Add schema migrations and documented table definitions for reproducible database setup.
 - Move notification state from process memory to persistent storage or Redis for multi-instance deployment.
 - Add caching for OpenWeather and cafeteria scraping to reduce latency and external dependency pressure.
@@ -390,11 +411,13 @@ DB_PORT=3306
 OPENWEATHER_API_KEY=your_openweather_api_key
 ```
 
-For FCM, copy the example service account file and replace it with real Firebase credentials:
+For FCM, copy the example service account file and replace it with real Firebase credentials. In the current implementation, this file is required at server startup because notification routes import the FCM service:
 
 ```bash
 cp config/serviceAccountKey-example.json config/serviceAccountKey.json
 ```
+
+The browser token test page also contains Firebase Web SDK placeholders in `public/fcm.html` and `public/firebase-messaging-sw.js`; replace those values before using web push token registration.
 
 Run the backend:
 
@@ -416,4 +439,4 @@ For device testing or deployment, update that URL to the reachable backend addre
 
 ### AI Module
 
-The AI module documentation is in `src/ai/README.md`. The YOLOv8n binary is not committed to this repository; for local inference experiments, download or manually place the model at `src/ai/models/yolov8n.pt`. The current repository documents the intended congestion-analysis pipeline, while the backend uses a simplified congestion service placeholder for integration with notifications.
+The AI module documentation is in `src/ai/README.md`. The YOLOv8n binary and inference implementation are not committed to this repository. The current repository documents the intended congestion-analysis pipeline, while the backend uses a simplified congestion service placeholder for integration with notifications.
