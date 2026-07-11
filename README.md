@@ -388,6 +388,23 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 
 ### Backend Setup
 
+Docker Compose is the quickest local setup because it starts MySQL, initializes `database/schema.sql`, loads `database/seed.sql`, and starts the backend.
+
+```bash
+git clone <repository-url>
+cd mudangyi-shuttle-decision-system-main
+cp src/backend/.env.example src/backend/.env
+docker compose up --build
+```
+
+Stop the local containers:
+
+```bash
+docker compose down
+```
+
+Manual Node/MySQL setup:
+
 ```bash
 cd src/backend
 npm install
