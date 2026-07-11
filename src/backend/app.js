@@ -10,6 +10,8 @@ const weatherRoute = require('./routes/weatherRoutes');
 const waitingRoute = require('./routes/waitingRoute');
 const { getLastBusInfo } = require('./services/lastBusService');
 const notificationRoutes = require('./routes/notificationRoutes');
+const notFoundHandler = require('./middlewares/notFoundHandler');
+const errorHandler = require('./middlewares/errorHandler');
 
 const app = express();
 
@@ -59,9 +61,7 @@ app.use('/api', waitingRoute);
 // (호출 주소: /api/register-token)
 app.use('/api', notificationRoutes); 
 
-// [404 에러 처리]
-app.use((req, res, next) => {
-    res.status(404).json({ error: 'Not Found', path: req.path });
-});
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 module.exports = app;

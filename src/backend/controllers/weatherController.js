@@ -1,6 +1,8 @@
 // controllers/weatherController.js
 const weatherService = require('../services/weatherService');
-exports.getBusStatus = async (req, res) => {
+const AppError = require('../errors/AppError');
+
+exports.getBusStatus = async (req, res, next) => {
   try {
     const { lat, lon } = req.validatedQuery; 
 
@@ -13,10 +15,11 @@ exports.getBusStatus = async (req, res) => {
 
   } catch (err) {
     console.error('[Weather API Error]:', err.message);
-    res.status(500).json({
-      error: "WEATHER_API_ERROR",
-      detail: err.message,
-      updatedAt: new Date().toISOString()
-    });
+    return next(new AppError(
+      'Weather service is unavailable.',
+      502,
+      'WEATHER_API_ERROR',
+      [{ field: 'weather', message: 'Unable to retrieve weather status.' }]
+    ));
   }
 };

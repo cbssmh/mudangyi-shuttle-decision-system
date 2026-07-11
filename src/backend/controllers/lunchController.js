@@ -1,6 +1,6 @@
 // controllers/lunchController.js
 const lunchService = require('../services/lunchService');
-const getLunch = async (req, res) => { 
+const getLunch = async (req, res, next) => { 
     try {
         const date = req.validatedQuery.date || new Date().toISOString().slice(0, 10);
         const result = await lunchService.getAllLunchMenus(date);
@@ -13,10 +13,7 @@ const getLunch = async (req, res) => {
         });
     } catch (error) {
         console.error('Lunch API Internal Server Error:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'INTERNAL_SERVER_ERROR'
-        });
+        return next(error);
     }
 };
 module.exports = {

@@ -148,25 +148,14 @@ test('route-level validation returns HTTP 400 with field details before handler 
     const invalidReq = {
         body: validBusLocation({ latitude: '91' })
     };
-    let statusCode;
-    let responseBody;
-    const res = {
-        status(code) {
-            statusCode = code;
-            return this;
-        },
-        json(body) {
-            responseBody = body;
-            return this;
-        }
-    };
+    let validationError;
 
-    middleware(invalidReq, res, () => {
-        throw new Error('next should not be called for invalid input');
+    middleware(invalidReq, {}, (error) => {
+        validationError = error;
     });
 
-    assert.equal(statusCode, 400);
-    assert.equal(responseBody.success, false);
-    assert.equal(responseBody.error.code, 'VALIDATION_ERROR');
-    assert.deepEqual(responseBody.error.details.map((detail) => detail.field), ['latitude']);
+    assert.equal(validationError.statusCode, 400);
+    assert.equal(validationError.code, 'VALIDATION_ERROR');
+    assert.equal(validationError.message, 'Invalid request input.');
+    assert.deepEqual(validationError.details.map((detail) => detail.field), ['latitude']);
 });

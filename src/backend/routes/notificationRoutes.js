@@ -9,10 +9,11 @@ const {
     sendNotificationSchema,
     validateBody
 } = require('../validators/requestValidators');
+const AppError = require('../errors/AppError');
 
 // [1] 토큰 등록 API
 // (fcm.html에서 /api/register-token 으로 요청함)
-router.post('/register-token', validateBody(registerTokenSchema), async (req, res) => {
+router.post('/register-token', validateBody(registerTokenSchema), async (req, res, next) => {
     const { token, deviceInfo } = req.validatedBody;
     try {
         // DB에 저장 (중복이면 업데이트)
@@ -28,13 +29,13 @@ router.post('/register-token', validateBody(registerTokenSchema), async (req, re
 
     } catch (error) {
         console.error('[Notification Register Error]', error);
-        res.status(500).json({ success: false, message: 'INTERNAL_SERVER_ERROR' });
+        return next(error);
     }
 });
 
 // [2] 알림 전송 API (테스트용)
 // (Postman이나 cURL로 /api/send-notification 요청 시 사용)
-router.post('/send-notification', validateBody(sendNotificationSchema), async (req, res) => {
+router.post('/send-notification', validateBody(sendNotificationSchema), async (req, res, next) => {
     const { title, body } = req.validatedBody;
     try {
         // 모든 토큰 가져오기
@@ -59,7 +60,7 @@ router.post('/send-notification', validateBody(sendNotificationSchema), async (r
 
     } catch (error) {
         console.error('[Notification Send Error]', error);
-        res.status(500).json({ success: false, message: 'SEND_FAILED' });
+        return next(new AppError('Notification send failed.', 500, 'SEND_FAILED'));
     }
 });
 

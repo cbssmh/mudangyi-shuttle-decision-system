@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const AppError = require('../errors/AppError');
 
 const MAX_PASSENGERS = 45;
 
@@ -188,18 +189,11 @@ const sendNotificationSchema = z.object({
     body: requiredTextSchema('Body')
 });
 
-function formatValidationError(error) {
-    return {
-        success: false,
-        error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Invalid request input.',
-            details: error.issues.map((issue) => ({
-                field: issue.path.length > 0 ? issue.path.join('.') : 'request',
-                message: issue.message
-            }))
-        }
-    };
+function formatValidationDetails(error) {
+    return error.issues.map((issue) => ({
+        field: issue.path.length > 0 ? issue.path.join('.') : 'request',
+        message: issue.message
+    }));
 }
 
 function validate(source, target, schema) {
@@ -207,7 +201,12 @@ function validate(source, target, schema) {
         const result = schema.safeParse(req[source]);
 
         if (!result.success) {
-            return res.status(400).json(formatValidationError(result.error));
+            return next(new AppError(
+                'Invalid request input.',
+                400,
+                'VALIDATION_ERROR',
+                formatValidationDetails(result.error)
+            ));
         }
 
         req[target] = result.data;
@@ -231,5 +230,5 @@ module.exports = {
     validateBody,
     validateParams,
     validateQuery,
-    formatValidationError
+    formatValidationDetails
 };
