@@ -14,6 +14,16 @@ The repository contains three cooperating areas:
 
 At a system level, the backend acts as the integration and decision layer. It normalizes external data, applies rule-based operational logic, persists changing shuttle state, and exposes concise results to mobile or web clients.
 
+## Demo
+
+### Dashboard
+
+![Mudangyi dashboard](docs/images/dashboard.png)
+
+### Mobile View
+
+![Mudangyi mobile view](docs/images/mobile-view.png)
+
 ## Operational Problem Being Explored
 
 Campus shuttle usage is affected by multiple uncertain and fast-changing conditions:
@@ -309,7 +319,13 @@ Content-Type: application/json
 
 ```text
 .
+├── .dockerignore
+├── Dockerfile
 ├── README.md
+├── compose.yaml
+├── database
+│   ├── schema.sql
+│   └── seed.sql
 ├── docs
 │   ├── retrospective.md
 │   └── troubleshooting.md
@@ -323,16 +339,28 @@ Content-Type: application/json
     │   │   ├── db.js
     │   │   └── serviceAccountKey-example.json
     │   ├── controllers
+    │   ├── errors
+    │   ├── middlewares
     │   ├── models
     │   ├── public
     │   ├── routes
     │   ├── services
     │   ├── test
+    │   ├── validators
     │   └── views
     └── mobile
         └── mudangE
             └── app
 ```
+
+## Testing
+
+```bash
+cd src/backend
+npm test
+```
+
+The backend test suite currently has 35 passing tests. The tests protect API contracts, request validation, centralized error handling, last-bus decision boundaries, weather thresholds, notification decision rules, and the transaction-safe passenger capacity invariant.
 
 ## Engineering Decisions
 
@@ -366,8 +394,8 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 
 ## Future Improvements
 
-- Broaden automated tests for remaining service-level decision rules, especially weather classification.
-- Add schema migrations and documented table definitions for reproducible database setup.
+- Add versioned schema migrations if the database schema evolves beyond the current reproducible SQL baseline.
+- Add selected DB-backed integration tests for the Docker/MySQL path.
 - Move notification state from process memory to persistent storage or Redis for multi-instance deployment.
 - Add caching for OpenWeather and cafeteria scraping to reduce latency and external dependency pressure.
 - Add structured logging and operational metrics for notification delivery, API failures, and decision outcomes.
@@ -380,10 +408,10 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 
 ### Prerequisites
 
-- Node.js
-- MySQL or MariaDB
-- OpenWeather API key
-- Firebase service account JSON for FCM features
+- Docker with Docker Compose for the containerized setup
+- Node.js and MySQL or MariaDB for manual setup
+- OpenWeather API key for live weather status
+- Firebase service account JSON for real FCM delivery
 - Android Studio if running the mobile client
 
 ### Backend Setup
@@ -402,6 +430,8 @@ Stop the local containers:
 ```bash
 docker compose down
 ```
+
+The Docker Compose path has been verified for local reproducibility with MySQL 8.4, first-volume schema initialization, seed loading, backend database connection, and successful responses from `/api/bus/info`, `/api/bus/last`, and `/api/station/status`. This is a local development setup, not a production deployment.
 
 Manual Node/MySQL setup:
 
@@ -435,7 +465,7 @@ mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seed.sql
 ```
 
-For FCM, copy the example service account file and replace it with real Firebase credentials. In the current implementation, this file is required at server startup because notification routes import the FCM service:
+For FCM, the current startup path requires `config/serviceAccountKey.json` to exist because notification routes import the FCM service. The example file is enough to satisfy local startup, but real Firebase credentials are required for successful FCM delivery:
 
 ```bash
 cp config/serviceAccountKey-example.json config/serviceAccountKey.json
