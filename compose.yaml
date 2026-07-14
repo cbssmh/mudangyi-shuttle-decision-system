@@ -36,8 +36,20 @@ services:
       DB_PASSWORD: ""
       DB_DATABASE: mudangyi
       DB_PORT: 3306
+      FCM_ENABLED: "false"
     ports:
       - "65025:65025"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:65025/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   mysql_data:

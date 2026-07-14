@@ -10,6 +10,7 @@ const weatherRoute = require('./routes/weatherRoutes');
 const waitingRoute = require('./routes/waitingRoute');
 const { getLastBusInfo } = require('./services/lastBusService');
 const notificationRoutes = require('./routes/notificationRoutes');
+const healthRoute = require('./routes/healthRoute');
 const notFoundHandler = require('./middlewares/notFoundHandler');
 const errorHandler = require('./middlewares/errorHandler');
 
@@ -54,6 +55,7 @@ app.use('/api/station', stationRoute);
 app.use('/api/lunch', lunchRoute);
 app.use('/api/weather', weatherRoute);
 app.use('/api', waitingRoute);
+app.use('/health', healthRoute);
 
 // [✅ 알림 라우트 연결]
 // 팀 코드에는 '/api/notification'으로 되어 있었으나, 

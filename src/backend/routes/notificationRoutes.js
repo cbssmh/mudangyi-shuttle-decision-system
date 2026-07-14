@@ -3,17 +3,28 @@ const router = express.Router();
 
 // 우리가 만든 모델과 서비스 가져오기
 const { addToken, getAllTokens } = require('../models/tokenModel');
-const { sendNotificationToToken } = require('../services/fcmService');
+const { getFcmState, sendNotificationToToken } = require('../services/fcmService');
 const {
     registerTokenSchema,
     sendNotificationSchema,
     validateBody
 } = require('../validators/requestValidators');
 const AppError = require('../errors/AppError');
+const logger = require('../utils/logger');
+
+function ensureNotificationAvailable(req, res, next) {
+    const state = getFcmState();
+
+    if (state.status === 'enabled') {
+        return next();
+    }
+
+    return next(new AppError(state.message, 503, state.code));
+}
 
 // [1] 토큰 등록 API
 // (fcm.html에서 /api/register-token 으로 요청함)
-router.post('/register-token', validateBody(registerTokenSchema), async (req, res, next) => {
+router.post('/register-token', validateBody(registerTokenSchema), ensureNotificationAvailable, async (req, res, next) => {
     const { token, deviceInfo } = req.validatedBody;
     try {
         // DB에 저장 (중복이면 업데이트)
@@ -35,7 +46,7 @@ router.post('/register-token', validateBody(registerTokenSchema), async (req, re
 
 // [2] 알림 전송 API (테스트용)
 // (Postman이나 cURL로 /api/send-notification 요청 시 사용)
-router.post('/send-notification', validateBody(sendNotificationSchema), async (req, res, next) => {
+router.post('/send-notification', validateBody(sendNotificationSchema), ensureNotificationAvailable, async (req, res, next) => {
     const { title, body } = req.validatedBody;
     try {
         // 모든 토큰 가져오기
@@ -49,8 +60,8 @@ router.post('/send-notification', validateBody(sendNotificationSchema), async (r
 
         // 병렬 전송
         const promises = tokens.map(token => 
-            sendNotificationToToken(token, title, body).catch(e => {
-                console.error(`Failed to send to ${token.slice(0, 10)}...`);
+            sendNotificationToToken(token, title, body).catch(() => {
+                logger.warn('notification.send_failed', 'Notification send failed for a token.');
             })
         );
 
@@ -65,3 +76,4 @@ router.post('/send-notification', validateBody(sendNotificationSchema), async (r
 });
 
 module.exports = router;
+module.exports.ensureNotificationAvailable = ensureNotificationAvailable;

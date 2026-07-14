@@ -1,43 +1,109 @@
-// services/fcmService.js
 const { JWT } = require("google-auth-library");
 const axios = require("axios");
 const path = require("path");
 const fs = require("fs");
+const AppError = require('../errors/AppError');
+const logger = require('../utils/logger');
 
-// 서비스 계정 JSON 파일 경로
 const serviceAccountPath = path.join(__dirname, "../config/serviceAccountKey.json");
 
-if (!fs.existsSync(serviceAccountPath)) {
-  throw new Error("❌ serviceAccountKey.json 파일이 없습니다. /config 폴더 확인!");
+const FCM_STATUS = {
+  ENABLED: 'enabled',
+  DISABLED: 'disabled',
+  UNAVAILABLE: 'unavailable'
+};
+
+const isFcmEnabledByEnv = () => process.env.FCM_ENABLED === 'true';
+
+let fcmState = {
+  status: isFcmEnabledByEnv() ? FCM_STATUS.ENABLED : FCM_STATUS.DISABLED,
+  code: isFcmEnabledByEnv() ? null : 'NOTIFICATION_DISABLED',
+  message: isFcmEnabledByEnv()
+    ? 'Firebase Cloud Messaging is enabled.'
+    : 'Firebase Cloud Messaging is disabled by configuration.',
+  jwtClient: null,
+  projectId: null
+};
+
+function initializeFcm() {
+  if (!isFcmEnabledByEnv()) {
+    fcmState = {
+      status: FCM_STATUS.DISABLED,
+      code: 'NOTIFICATION_DISABLED',
+      message: 'Firebase Cloud Messaging is disabled by configuration.',
+      jwtClient: null,
+      projectId: null
+    };
+    logger.info('notification.disabled', 'Firebase Cloud Messaging is disabled.');
+    return fcmState;
+  }
+
+  try {
+    if (!fs.existsSync(serviceAccountPath)) {
+      throw new Error('service account file not found');
+    }
+
+    delete require.cache[require.resolve(serviceAccountPath)];
+    const serviceAccount = require(serviceAccountPath);
+    if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+      throw new Error('service account is incomplete');
+    }
+
+    const scopes = ["https://www.googleapis.com/auth/firebase.messaging"];
+
+    fcmState = {
+      status: FCM_STATUS.ENABLED,
+      code: null,
+      message: 'Firebase Cloud Messaging is available.',
+      jwtClient: new JWT(
+        serviceAccount.client_email,
+        null,
+        serviceAccount.private_key,
+        scopes
+      ),
+      projectId: serviceAccount.project_id
+    };
+
+    return fcmState;
+  } catch (error) {
+    fcmState = {
+      status: FCM_STATUS.UNAVAILABLE,
+      code: 'NOTIFICATION_UNAVAILABLE',
+      message: 'Firebase Cloud Messaging is enabled but unavailable.',
+      jwtClient: null,
+      projectId: null
+    };
+    logger.error('firebase.initialization_failed', 'Firebase initialization failed.', {
+      reason: error.code || 'initialization_failed'
+    });
+    return fcmState;
+  }
 }
 
-const serviceAccount = require(serviceAccountPath);
+function getFcmState() {
+  return fcmState;
+}
 
-// Firebase 프로젝트 ID
-const PROJECT_ID = serviceAccount.project_id;
+function assertFcmAvailable() {
+  if (fcmState.status === FCM_STATUS.ENABLED && fcmState.jwtClient && fcmState.projectId) {
+    return;
+  }
 
-// Firebase Messaging Scope
-const SCOPES = ["https://www.googleapis.com/auth/firebase.messaging"];
+  const statusCode = fcmState.status === FCM_STATUS.DISABLED ? 503 : 503;
+  throw new AppError(fcmState.message, statusCode, fcmState.code);
+}
 
-// JWT 클라이언트 생성
-const jwtClient = new JWT(
-  serviceAccount.client_email,
-  null,
-  serviceAccount.private_key,
-  SCOPES
-);
-
-// Access Token 발급
 async function getAccessToken() {
-  const { access_token } = await jwtClient.authorize();
+  assertFcmAvailable();
+  const { access_token } = await fcmState.jwtClient.authorize();
   return access_token;
 }
 
-// 메시지 전송 (HTTP v1)
 async function sendNotificationToToken(token, title, body) {
+  assertFcmAvailable();
   const accessToken = await getAccessToken();
 
-  const url = `https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`;
+  const url = `https://fcm.googleapis.com/v1/projects/${fcmState.projectId}/messages:send`;
 
   const message = {
     message: {
@@ -59,4 +125,11 @@ async function sendNotificationToToken(token, title, body) {
   return res.data;
 }
 
-module.exports = { sendNotificationToToken };
+initializeFcm();
+
+module.exports = {
+  FCM_STATUS,
+  getFcmState,
+  initializeFcm,
+  sendNotificationToToken
+};

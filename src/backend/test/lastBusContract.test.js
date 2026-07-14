@@ -72,6 +72,8 @@ test('last-bus response contains fields consumed by index.ejs', () => {
     assert.equal(busInfo.nextBusTime, '17:30');
     assert.equal(busInfo.lastBusTime, '17:30');
     assert.equal(typeof busInfo.serverTime, 'string');
+    assert.equal(busInfo.reasonCode, 'FINAL_BUS');
+    assert.equal(typeof busInfo.evaluatedAt, 'string');
 });
 
 test('last-bus decision reports the first bus before service starts', () => {
@@ -82,6 +84,8 @@ test('last-bus decision reports the first bus before service starts', () => {
     assert.equal(busInfo.minutesToNext, 30);
     assert.equal(busInfo.nextBusTime, '08:30');
     assert.equal(busInfo.lastBusTime, '17:30');
+    assert.equal(busInfo.reasonCode, 'BEFORE_FIRST_BUS');
+    assert.equal(typeof busInfo.evaluatedAt, 'string');
 });
 
 test('last-bus decision reports normal service before a non-final bus', () => {
@@ -91,6 +95,7 @@ test('last-bus decision reports normal service before a non-final bus', () => {
     assert.equal(busInfo.isLastBus, false);
     assert.equal(busInfo.minutesToNext, 5);
     assert.equal(busInfo.nextBusTime, '08:40');
+    assert.equal(busInfo.reasonCode, 'REGULAR_SERVICE');
 });
 
 test('last-bus decision skips the lunch timetable gap', () => {
@@ -120,4 +125,6 @@ test('last-bus response exposes unavailable next-bus fields after service ends',
     assert.equal(busInfo.nextBusTime, null);
     assert.equal(busInfo.lastBusTime, '17:30');
     assert.equal(typeof busInfo.serverTime, 'string');
+    assert.equal(busInfo.reasonCode, 'SERVICE_ENDED');
+    assert.equal(typeof busInfo.evaluatedAt, 'string');
 });

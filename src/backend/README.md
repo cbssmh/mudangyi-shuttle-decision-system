@@ -2,7 +2,7 @@
 
 This is the main backend server of the Mudangyi project.
 
-It integrates bus status, weather, cafeteria scraping, database-backed station waiting status, and a placeholder congestion status for the client application.
+It is a rule-based shuttle operation status and decision-support backend. It integrates bus status, weather, cafeteria scraping, database-backed station waiting status, and a placeholder congestion status for the client application.
 
 ---
 
@@ -12,7 +12,7 @@ The backend is responsible for:
 
 - Integrating external and internal data sources
 - Processing decision-support logic
-- Managing notification system (FCM)
+- Managing an optional notification system (FCM)
 - Providing REST APIs to mobile/web clients
 
 ---
@@ -48,12 +48,12 @@ Weather and cafeteria responses are transformed before being returned to clients
 
 The system does not aim to provide perfect predictions, but rather:
 
-> Help users make better decisions with available information
+> Provide operational status guidance from available information
 
 Examples:
 
 - Weather → “Normal / Caution / Delay”
-- Last bus → calculated from schedule (not real-time GPS)
+- Last bus → calculated from schedule, not live GPS
 - Congestion → database waiting labels and a placeholder congestion service; the AI pipeline is documented but not integrated
 
 ---
@@ -64,7 +64,7 @@ Examples:
 - Calculates:
   - Next bus arrival
   - Whether current time is near last bus
-- Designed to be reliable even without real-time tracking
+- Designed to be reliable even without live GPS tracking
 
 ---
 
@@ -76,16 +76,28 @@ Examples:
   - Last bus approaching
   - Severe weather
   - Placeholder congestion status
+- Disabled by default with `FCM_ENABLED=false`; missing credentials do not block core server startup
 
 ---
 
-### 5. Fault-Tolerant Design
+### 5. Failure-Aware Design
 
-The system separates external integrations, but it is not a full production-grade fault-tolerant deployment:
+The system separates external integrations, but it is not a production-grade high-availability deployment:
 
 - Weather API failure returns a `WEATHER_API_ERROR` response for the weather endpoint.
 - Cafeteria scraping failure is represented by an `error` field for the affected cafeteria.
-- Notification send failures are caught during delivery, but valid Firebase service-account configuration is required at startup.
+- `FCM_ENABLED=false` returns `NOTIFICATION_DISABLED` for notification endpoints.
+- `FCM_ENABLED=true` with missing or invalid credentials returns `NOTIFICATION_UNAVAILABLE`; sensitive initialization details are not exposed in API responses.
+
+---
+
+## Operations
+
+- `GET /health/live` returns 200 when the process can serve HTTP.
+- `GET /health/ready` checks MySQL connectivity and returns 503 when DB connection fails.
+- Firebase and OpenWeather are not readiness dependencies.
+- On `SIGINT` or `SIGTERM`, the server stops the notification scheduler, closes the HTTP server, and ends the MySQL pool.
+- Logs use a small JSON format for server startup, database readiness, scheduler lifecycle, notification disabled/unavailable state, notification send failures, and graceful shutdown.
 
 ---
 
@@ -129,6 +141,7 @@ DB_PASSWORD=your_db_password
 DB_DATABASE=mudangyi
 DB_PORT=3306
 OPENWEATHER_API_KEY=YOUR_API_KEY
+FCM_ENABLED=false
 ```
 
 From the repository root, initialize the local MySQL schema and sample data. The SQL files create and use the backend's default database name, `mudangyi`; if `DB_DATABASE` uses another name, update the SQL files before loading them.
@@ -138,7 +151,7 @@ mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seed.sql
 ```
 
-Firebase Admin SDK credentials are loaded from `config/serviceAccountKey.json`. Use `config/serviceAccountKey-example.json` as the template. The browser token test page also requires Firebase Web SDK values in `public/fcm.html` and `public/firebase-messaging-sw.js`.
+Firebase is disabled by default. To enable FCM, set `FCM_ENABLED=true` and provide a real `config/serviceAccountKey.json`. Use `config/serviceAccountKey-example.json` only as a template. The browser token test page also requires Firebase Web SDK values in `public/fcm.html` and `public/firebase-messaging-sw.js`.
 
 ---
 
@@ -149,6 +162,15 @@ npm install
 node server.js
 ```
 
+Health checks:
+
+```bash
+curl http://localhost:65025/health/live
+curl http://localhost:65025/health/ready
+```
+
+CI runs `npm ci` and `npm test` in `src/backend` on push and pull request.
+
 ---
 
 ## Design Philosophy
@@ -156,7 +178,7 @@ node server.js
 This backend is built with the following principles:
 
 - Prioritize reliability over accuracy  
-- Design for failure tolerance  
+- Design for partial failure isolation
 - Keep modules independent and replaceable  
 - Focus on user decision support, not automation  
 
@@ -166,6 +188,9 @@ This backend is built with the following principles:
 
 - Uses simulated data for some features (bus location)  
 - AI congestion inference is documented as an experimental design, not integrated into the backend runtime
+- Station waiting labels are stored status values unless another data source updates the database
+- Notification cooldown is in-memory, resets on restart, and is not duplicate-safe across multiple instances
+- Docker Compose demonstrates local reproducibility, not production readiness
 - No large-scale traffic testing  
 - Notification delivery rate not measured  
 

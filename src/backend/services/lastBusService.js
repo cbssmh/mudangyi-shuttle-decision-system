@@ -47,6 +47,7 @@ const TIMETABLE = generateTimetable();
  */
 function getLastBusInfo() {
   const now = new Date();
+  const evaluatedAt = now.toISOString();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const timetableMinutes = TIMETABLE.map((t) => {
     const [h, m] = t.split(":").map(Number);
@@ -60,11 +61,13 @@ function getLastBusInfo() {
   if (currentMinutes < first) {
     return {
       status: "BEFORE_FIRST",
+      reasonCode: "BEFORE_FIRST_BUS",
       isLastBus: false,
       minutesToNext: first - currentMinutes,
       nextBusTime: minutesToHHMM(first),
       lastBusTime: minutesToHHMM(last),
-      serverTime: now.toISOString(),
+      serverTime: evaluatedAt,
+      evaluatedAt,
     };
   }
 
@@ -72,11 +75,13 @@ function getLastBusInfo() {
   if (currentMinutes > last) {
     return {
       status: "AFTER_LAST",
+      reasonCode: "SERVICE_ENDED",
       isLastBus: false,
       minutesToNext: null,
       nextBusTime: null,
       lastBusTime: minutesToHHMM(last),
-      serverTime: now.toISOString(),
+      serverTime: evaluatedAt,
+      evaluatedAt,
     };
   }
 
@@ -93,11 +98,13 @@ function getLastBusInfo() {
 
   return {
     status: isLastBus ? "LAST_BUS" : "NORMAL",
+    reasonCode: isLastBus ? "FINAL_BUS" : "REGULAR_SERVICE",
     isLastBus,
     minutesToNext: nextBus - currentMinutes,
     nextBusTime: minutesToHHMM(nextBus),
     lastBusTime: minutesToHHMM(last),
-    serverTime: now.toISOString(),
+    serverTime: evaluatedAt,
+    evaluatedAt,
   };
 }
 

@@ -4,6 +4,11 @@ const { getBusWeatherStatus } = require('./weatherService');
 const { getCongestionStatus } = require('./congestionService'); 
 const { getAllTokens } = require('../models/tokenModel');
 const { sendNotificationToToken } = require('./fcmService');
+const { getFcmState } = require('./fcmService');
+const logger = require('../utils/logger');
+
+const SCHEDULER_INTERVAL_MS = 60 * 1000;
+let schedulerHandle = null;
 
 // 🛑 상태 기억 변수 (알림 중복 발송 방지용)
 let lastNotificationState = {
@@ -92,7 +97,15 @@ async function checkAndSendAutoNotification() {
     const promises = tokens.map(token => 
         sendNotificationToToken(token, title, body.trim())
     );
-    await Promise.allSettled(promises);
+    const results = await Promise.allSettled(promises);
+    const failed = results.filter((result) => result.status === 'rejected').length;
+
+    if (failed > 0) {
+      logger.warn('notification.send_failed', 'One or more notification sends failed.', {
+        failed,
+        total: tokens.length
+      });
+    }
     
     console.log("[AUTO] 발송 완료.");
 
@@ -101,4 +114,71 @@ async function checkAndSendAutoNotification() {
   }
 }
 
-module.exports = { checkAndSendAutoNotification };
+function startNotificationScheduler() {
+  if (schedulerHandle) {
+    return {
+      started: false,
+      reason: 'already_started'
+    };
+  }
+
+  const fcmState = getFcmState();
+  if (fcmState.status !== 'enabled') {
+    if (fcmState.status === 'disabled') {
+      logger.info('notification.disabled', 'Notification scheduler is disabled.', {
+        status: fcmState.status,
+        code: fcmState.code
+      });
+    } else {
+      logger.warn('notification.unavailable', 'Notification scheduler is unavailable.', {
+        status: fcmState.status,
+        code: fcmState.code
+      });
+    }
+
+    return {
+      started: false,
+      reason: fcmState.status
+    };
+  }
+
+  schedulerHandle = setInterval(() => {
+    checkAndSendAutoNotification();
+  }, SCHEDULER_INTERVAL_MS);
+
+  logger.info('scheduler.started', 'Notification scheduler started.', {
+    intervalMs: SCHEDULER_INTERVAL_MS
+  });
+
+  return {
+    started: true
+  };
+}
+
+function stopNotificationScheduler() {
+  if (!schedulerHandle) {
+    return {
+      stopped: false,
+      reason: 'not_started'
+    };
+  }
+
+  clearInterval(schedulerHandle);
+  schedulerHandle = null;
+  logger.info('scheduler.stopped', 'Notification scheduler stopped.');
+
+  return {
+    stopped: true
+  };
+}
+
+function isNotificationSchedulerRunning() {
+  return Boolean(schedulerHandle);
+}
+
+module.exports = {
+  checkAndSendAutoNotification,
+  startNotificationScheduler,
+  stopNotificationScheduler,
+  isNotificationSchedulerRunning
+};

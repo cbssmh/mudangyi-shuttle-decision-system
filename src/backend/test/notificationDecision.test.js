@@ -42,6 +42,7 @@ function loadAutoNotificationWithMocks({ lastBus, weather, congestion, tokens = 
         }
     });
     mockModule(paths.fcm, {
+        getFcmState: () => ({ status: 'enabled' }),
         sendNotificationToToken: async (token, title, body) => {
             sentNotifications.push({ token, title, body });
         }
@@ -133,6 +134,39 @@ test('auto notification sends a congestion alert only when congestion is crowded
             }
         ]);
     } finally {
+        harness.restore();
+    }
+});
+
+test('notification scheduler starts once and stops cleanly when FCM is enabled', async () => {
+    const harness = loadAutoNotificationWithMocks({
+        lastBus: {
+            status: 'NORMAL',
+            isLastBus: false,
+            minutesToNext: 20
+        },
+        weather: { level: '정상' },
+        congestion: { level: '보통' }
+    });
+
+    try {
+        await withMutedConsole(async () => {
+            const firstStart = harness.service.startNotificationScheduler();
+            const secondStart = harness.service.startNotificationScheduler();
+
+            assert.deepEqual(firstStart, { started: true });
+            assert.deepEqual(secondStart, { started: false, reason: 'already_started' });
+            assert.equal(harness.service.isNotificationSchedulerRunning(), true);
+
+            const firstStop = harness.service.stopNotificationScheduler();
+            const secondStop = harness.service.stopNotificationScheduler();
+
+            assert.deepEqual(firstStop, { stopped: true });
+            assert.deepEqual(secondStop, { stopped: false, reason: 'not_started' });
+            assert.equal(harness.service.isNotificationSchedulerRunning(), false);
+        });
+    } finally {
+        harness.service.stopNotificationScheduler();
         harness.restore();
     }
 });

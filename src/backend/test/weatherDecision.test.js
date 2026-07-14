@@ -52,6 +52,8 @@ test('weather decision stays normal below caution thresholds and defaults missin
     });
 
     assert.equal(result.level, '정상');
+    assert.equal(result.reasonCode, 'WEATHER_NORMAL');
+    assert.equal(typeof result.evaluatedAt, 'string');
     assert.equal(result.reason, '기상 상태 양호, 정상 운행 중입니다.');
     assert.deepEqual(result.detail, {
         rain1h: 0,
@@ -72,6 +74,8 @@ test('weather decision switches to caution at caution threshold boundaries', asy
     for (const { name, overrides } of cases) {
         const result = await getStatusFor(overrides);
         assert.equal(result.level, '주의', `${name} should trigger caution`);
+        assert.equal(typeof result.reasonCode, 'string');
+        assert.equal(typeof result.evaluatedAt, 'string');
     }
 });
 
@@ -87,7 +91,16 @@ test('weather decision switches to delay at severe threshold boundaries', async 
     for (const { name, overrides } of cases) {
         const result = await getStatusFor(overrides);
         assert.equal(result.level, '지연', `${name} should trigger delay`);
+        assert.equal(typeof result.reasonCode, 'string');
     }
+});
+
+test('weather response includes sourceUpdatedAt only when OpenWeather dt is valid', async () => {
+    const resultWithSourceTime = await getStatusFor({ dt: 1767225600 });
+    assert.equal(resultWithSourceTime.sourceUpdatedAt, '2026-01-01T00:00:00.000Z');
+
+    const resultWithoutSourceTime = await getStatusFor({ dt: undefined });
+    assert.equal(Object.hasOwn(resultWithoutSourceTime, 'sourceUpdatedAt'), false);
 });
 
 test('weather service uses campus default coordinates when query coordinates are omitted', async () => {

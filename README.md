@@ -1,8 +1,8 @@
 # Mudangyi Shuttle Decision System
 
-Mudangyi is a backend-oriented decision-support system for campus shuttle operations. The project integrates shuttle status, station waiting/congestion status, weather conditions, cafeteria context, and push notification workflows so that users can make better movement decisions under incomplete real-world information.
+Mudangyi is a rule-based shuttle operation status and decision-support backend for campus shuttle operations. The project integrates shuttle status, station waiting/congestion status, weather conditions, cafeteria context, and optional push notification workflows so that users can make better movement decisions under incomplete real-world information.
 
-The system is intentionally framed as an operational recommendation service, not simply a shuttle display app. Its main engineering focus is translating fragmented signals into simple decision states such as whether service is normal, whether weather conditions require caution, whether the next bus is the last available bus, and what station waiting/congestion state is currently reported.
+The system is intentionally framed as operational status guidance, not a prediction platform or a full live operations system. Its main engineering focus is translating fragmented signals into simple decision states such as whether service is normal, whether weather conditions require caution, whether the next bus is the last available bus, and what station waiting/congestion state is currently stored.
 
 ## Project Overview
 
@@ -44,8 +44,10 @@ The project explores how a backend service can reduce decision uncertainty by co
 - Schedule-based last-bus detection without requiring live GPS.
 - Weather-based operation classification using OpenWeather data.
 - Cafeteria menu aggregation through web scraping.
-- Firebase Cloud Messaging token registration and notification delivery when Firebase credentials are configured.
-- Periodic auto-notification checks for last-bus and severe-weather conditions, plus a placeholder congestion check.
+- Optional Firebase Cloud Messaging token registration and notification delivery when `FCM_ENABLED=true` and credentials are configured.
+- Periodic auto-notification checks for last-bus and severe-weather conditions when FCM is available, plus a placeholder congestion check.
+- Liveness and readiness endpoints for basic Technical Operations evidence.
+- Graceful shutdown that stops the notification scheduler, closes the HTTP server, and ends the MySQL pool.
 - Experimental AI congestion module design using YOLOv8n, ROI filtering, tracking, and congestion classification; the inference runtime is not implemented in this repository.
 - Android WebView client for mobile access while keeping backend logic centralized.
 
@@ -121,7 +123,7 @@ Models under `src/backend/models` use `mysql2/promise` and a shared connection p
 
 The bus update path uses explicit transactions so the current status table and historical log table remain consistent.
 
-## Recommendation / Decision Workflow
+## Status Guidance / Decision Workflow
 
 The system reduces raw inputs into operational states that are easier for clients to consume.
 
@@ -131,20 +133,20 @@ Operational inputs
   - Station waiting count
   - Shuttle timetable
   - Weather data
-  - Station waiting status and placeholder congestion signal
-  - Registered FCM tokens
+  - Stored station waiting labels and placeholder congestion signal
+  - Registered FCM tokens when notifications are enabled
 
 Decision services
   - Validate capacity inside the station passenger-count transaction and reject impossible states
   - Determine next shuttle and last-bus urgency
   - Classify weather as normal, caution, or delay
-  - Read station waiting/congestion labels and evaluate placeholder congestion status for notifications
-  - Apply notification cooldown and duplicate-prevention rules
+  - Read station waiting labels from the database and evaluate placeholder congestion status for notifications
+  - Apply FCM token uniqueness and single-process in-memory notification cooldown
 
 Outputs
   - REST API responses for mobile/web clients
   - Server-rendered dashboard views
-  - Push notifications for time-sensitive conditions when FCM is configured
+  - Push notifications for time-sensitive conditions when FCM is enabled and available
 ```
 
 Example decision rules:
@@ -153,7 +155,8 @@ Example decision rules:
 - Shuttle timetable is generated from operating rules: `08:30` to `17:30`, every `10` minutes, excluding `12:00` to `13:00`.
 - Last-bus notifications are sent only when the next bus is actually the final bus and it is within the configured urgency window.
 - Weather is classified into normal, caution, or delay using rain, snow, wind, and visibility thresholds.
-- Notifications use in-memory state and cooldown checks to reduce duplicate alerts.
+- Notifications use FCM token uniqueness and in-memory state with cooldown checks to reduce duplicate alerts in a single process.
+- Last-bus and weather responses include stable `reasonCode` values and `evaluatedAt`; weather also includes `sourceUpdatedAt` when OpenWeather provides a valid source timestamp.
 
 ## Tech Stack
 
@@ -230,11 +233,13 @@ Example response shape:
 ```json
 {
   "status": "LAST_BUS",
+  "reasonCode": "FINAL_BUS",
   "isLastBus": true,
   "minutesToNext": 5,
   "nextBusTime": "17:30",
   "lastBusTime": "17:30",
-  "serverTime": "2026-05-24T08:25:00.000Z"
+  "serverTime": "2026-05-24T08:25:00.000Z",
+  "evaluatedAt": "2026-05-24T08:25:00.000Z"
 }
 ```
 
@@ -271,6 +276,7 @@ Example response shape:
 ```json
 {
   "level": "정상",
+  "reasonCode": "WEATHER_NORMAL",
   "reason": "기상 상태 양호, 정상 운행 중입니다.",
   "temp": 18.2,
   "weatherDesc": "맑음",
@@ -280,9 +286,13 @@ Example response shape:
     "wind": 2.3,
     "visibility": 10000
   },
-  "updatedAt": "2026-05-24T00:00:00.000Z"
+  "updatedAt": "2026-05-24T00:00:00.000Z",
+  "evaluatedAt": "2026-05-24T00:00:00.000Z",
+  "sourceUpdatedAt": "2026-05-24T00:00:00.000Z"
 }
 ```
+
+`sourceUpdatedAt` appears only when the OpenWeather response includes a valid source timestamp.
 
 ### Read Cafeteria Menus
 
@@ -314,6 +324,17 @@ Content-Type: application/json
   "body": "Last bus is approaching."
 }
 ```
+
+If `FCM_ENABLED=false`, notification endpoints return `NOTIFICATION_DISABLED`. If `FCM_ENABLED=true` but credentials are missing or invalid, they return `NOTIFICATION_UNAVAILABLE`. Core shuttle, weather, lunch, and station APIs can still start without Firebase credentials.
+
+### Health Checks
+
+```http
+GET /health/live
+GET /health/ready
+```
+
+`/health/live` only verifies that the process can serve HTTP. `/health/ready` checks MySQL connectivity and returns `503` when the database is unavailable. Firebase and OpenWeather are not readiness dependencies.
 
 ## Project Structure
 
@@ -360,7 +381,9 @@ cd src/backend
 npm test
 ```
 
-The backend test suite currently has 35 passing tests. The tests protect API contracts, request validation, centralized error handling, last-bus decision boundaries, weather thresholds, notification decision rules, and the transaction-safe passenger capacity invariant.
+The backend test suite currently has 43 passing tests. The tests protect API contracts, request validation, centralized error handling, health checks, FCM disabled/unavailable behavior, scheduler lifecycle, graceful shutdown guard behavior, last-bus decision boundaries, weather thresholds, notification decision rules, and the transaction-safe passenger capacity invariant.
+
+GitHub Actions runs the backend test suite on `push` and `pull_request` using `.github/workflows/backend-test.yml`.
 
 ## Engineering Decisions
 
@@ -370,7 +393,7 @@ The mobile client is intentionally thin. It loads the backend-provided interface
 
 ### Rule-Based Logic Over Unverified Prediction
 
-The project favors conservative rules over speculative prediction. Last-bus detection is schedule-based, weather status is threshold-based, and station waiting status is exposed through coarse labels from the database. The backend congestion service used by notifications is currently a placeholder. This approach is easier to reason about, test, and explain when the system does not have full real-time telemetry.
+The project favors conservative rules over speculative prediction. Last-bus detection is schedule-based, weather status is threshold-based, and station waiting status is exposed through stored labels from the database. The backend congestion service used by notifications is currently a placeholder. This approach is easier to reason about, test, and explain when the system does not have live GPS or AI telemetry.
 
 ### Transactional Status and History Updates
 
@@ -378,18 +401,18 @@ Bus location updates write both the latest status and a historical log inside a 
 
 ### Critical and Non-Critical Feature Separation
 
-The system treats shuttle state, last-bus logic, weather status, and notifications as operationally important. Cafeteria scraping is useful context but not critical; the current lunch API returns per-cafeteria error fields when scraping fails. This distinction informs fallback behavior without claiming full production-grade fault tolerance.
+The system treats shuttle state, last-bus logic, weather status, and notifications as operationally important. Cafeteria scraping is useful context but not critical; the current lunch API returns per-cafeteria error fields when scraping fails. This distinction provides partial failure isolation without claiming production-grade fault tolerance.
 
 ### Modular External Integrations
 
-OpenWeather, cafeteria scraping, and Firebase are isolated behind service modules. That makes the system easier to adapt if an API changes, a crawler breaks, or the notification provider needs to be replaced.
+OpenWeather, cafeteria scraping, and Firebase are isolated behind service modules. Firebase is optional by default so missing FCM credentials do not block core backend startup.
 
 ## Challenges and Retrospective Insights
 
 - External APIs are operational dependencies, not implementation details. Weather and FCM failures need to be isolated so they do not cascade into the rest of the service.
 - Web scraping is inherently fragile. The cafeteria integration should remain non-critical and return explicit failure states when source markup changes.
-- Notification systems carry product risk. A wrong or duplicate notification can be more harmful than no notification, so cooldowns and state checks are part of the backend responsibility.
-- Schedule-based logic is less precise than live GPS, but it can be more reliable than presenting uncertain real-time predictions as facts.
+- Notification systems carry product risk. A wrong or duplicate notification can be more harmful than no notification, so FCM token uniqueness and single-process cooldowns are part of the backend responsibility. Cooldowns reset on restart and are not safe across multiple instances.
+- Schedule-based logic is less precise than live GPS, but it can be more reliable than presenting uncertain live predictions as facts.
 - The current architecture supports team parallelism: backend, mobile, and AI work can proceed independently through clear integration boundaries.
 
 ## Future Improvements
@@ -398,7 +421,7 @@ OpenWeather, cafeteria scraping, and Firebase are isolated behind service module
 - Add selected DB-backed integration tests for the Docker/MySQL path.
 - Move notification state from process memory to persistent storage or Redis for multi-instance deployment.
 - Add caching for OpenWeather and cafeteria scraping to reduce latency and external dependency pressure.
-- Add structured logging and operational metrics for notification delivery, API failures, and decision outcomes.
+- Add operational metrics for notification delivery, API failures, and decision outcomes.
 - Replace the placeholder congestion service with a deployed AI inference API.
 - Add user notification preferences and subscription categories.
 - Introduce API response contracts with OpenAPI documentation.
@@ -456,6 +479,7 @@ DB_PASSWORD=your_db_password
 DB_DATABASE=mudangyi
 DB_PORT=3306
 OPENWEATHER_API_KEY=your_openweather_api_key
+FCM_ENABLED=false
 ```
 
 Initialize the local MySQL schema and sample data. The SQL files create and use the backend's default database name, `mudangyi`; if you set `DB_DATABASE` to a different value, update the database name in the SQL files before loading them.
@@ -465,7 +489,7 @@ mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seed.sql
 ```
 
-For FCM, the current startup path requires `config/serviceAccountKey.json` to exist because notification routes import the FCM service. The example file is enough to satisfy local startup, but real Firebase credentials are required for successful FCM delivery:
+FCM is disabled by default for local startup. To enable real notification delivery, set `FCM_ENABLED=true` and provide a real `src/backend/config/serviceAccountKey.json`. The example file documents the shape only and is not copied into the Docker image as a credential:
 
 ```bash
 cp config/serviceAccountKey-example.json config/serviceAccountKey.json
@@ -479,7 +503,7 @@ Run the backend:
 node server.js
 ```
 
-By default, the server listens on port `65025` and binds to `0.0.0.0`.
+By default, the server listens on port `65025` and binds to `0.0.0.0`. On `SIGINT` or `SIGTERM`, it stops the notification scheduler, closes the HTTP server, and ends the MySQL pool.
 
 ### Mobile Setup
 
@@ -493,4 +517,11 @@ For device testing or deployment, update that URL to the reachable backend addre
 
 ### AI Module
 
-The AI module documentation is in `src/ai/README.md`. The YOLOv8n binary and inference implementation are not committed to this repository. The current repository documents the intended congestion-analysis pipeline, while the backend uses a simplified congestion service placeholder for integration with notifications.
+The AI module documentation is in `src/ai/README.md`. The YOLOv8n binary and inference implementation are not committed to this repository. The AI congestion module is design-only and not implemented; the backend uses a simplified congestion service placeholder for integration with notifications.
+
+## Current Limitations
+
+- Polling-based near-current status is used instead of live GPS streaming.
+- Station waiting labels are stored status values; the backend does not currently derive them from sensor or AI input.
+- Notification cooldown is in-memory, resets on restart, and is not duplicate-safe across multiple backend instances.
+- Docker Compose demonstrates local reproducibility/deployability, not production readiness.
