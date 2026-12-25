@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>가천대 무당이</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="last-bus-banner" role="alert" hidden>막차입니다. 다음 버스가 오늘의 마지막 버스예요.</div>
+
+  <section id="decision">
+    <p id="next-bus" class="headline">시간표 확인 중</p>
+    <p class="note">출발 시각 기준 · 탑승 시간 미포함 · 시간표는 공식 확인 전입니다</p>
+    <label class="walk">걸어가면 <input id="walk-minutes" type="number" min="1" max="60" inputmode="numeric"> 분</label>
+    <p id="compare"></p>
+    <p class="meta"><span id="weather">날씨 확인 중</span> · <span id="bus-state">버스 정보 확인 중</span></p>
+  </section>
+
+  <main id="map">
+    <p id="map-fallback">지도를 불러오지 못했습니다.</p>
+  </main>
+
+  <script src="/js/status.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/js/map.js"></script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+> Written for the original team version. Notifications and cafeteria features described here were later removed; see the root README.
+
 # Retrospective
 
 This project was not about building as many features as possible,  

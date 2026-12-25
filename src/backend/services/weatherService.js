@@ -1,6 +1,6 @@
 // services/weatherService.js 
-// index.ejs연동 완료
-const axios = require('axios'); // 필수: 실제 통신용
+const axios = require('axios');
+const logger = require('../utils/logger');
 
 // 기본 좌표 (가천대)
 const DEFAULT_LAT = 37.4505;
@@ -84,15 +84,15 @@ const getBusWeatherStatus = async (lat, lon) => {
     if (!apiKey) throw new Error("API Key가 .env 파일에 없습니다.");
 
     // 2. 좌표 설정
-    const targetLat = lat || DEFAULT_LAT;
-    const targetLon = lon || DEFAULT_LON;
+    const targetLat = lat ?? DEFAULT_LAT;
+    const targetLon = lon ?? DEFAULT_LON;
 
     // 3. URL 생성
     const url = `https://api.openweathermap.org/data/2.5/weather?lat=${targetLat}&lon=${targetLon}&appid=${apiKey}&units=metric&lang=kr`;
 
     try {
         // 4. 진짜 API 요청 보내기
-        const response = await axios.get(url);
+        const response = await axios.get(url, { timeout: 5000 });
         const data = response.data;
 
         // 5. 상태 판별 로직 수행
@@ -119,9 +119,10 @@ const getBusWeatherStatus = async (lat, lon) => {
         return result;
 
     } catch (error) {
-        // 401 에러 등이 나면 여기서 잡힘
-        console.error("💥 [Real Mode] API 호출 실패:", error.response ? error.response.status : error.message);
-        throw error; // 컨트롤러에게 에러를 던짐
+        logger.warn('weather.request_failed', 'OpenWeather request failed.', {
+            reason: error.response ? error.response.status : error.code || error.message
+        });
+        throw error;
     }
 };
 

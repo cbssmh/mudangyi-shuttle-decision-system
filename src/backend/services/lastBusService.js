@@ -1,115 +1,104 @@
-// services/lastBusService.js
+// 셔틀 시간표 기반 막차 판단.
+// 서버 시간대와 무관하게 항상 한국 시간(Asia/Seoul)으로 계산한다.
 
-// 시간 → 분 변환
-function timeToMinutes(h, m) {
-  return h * 60 + m;
+const KST_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+
+function toKst(date) {
+  const parts = Object.fromEntries(
+    KST_FORMAT.formatToParts(date).map(({ type, value }) => [type, value])
+  );
+
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    weekday: parts.weekday,
+    minutes: Number(parts.hour) * 60 + Number(parts.minute)
+  };
 }
 
-// 분 → "HH:MM"
 function minutesToHHMM(min) {
-  const h = String(Math.floor(min / 60)).padStart(2, "0");
-  const m = String(min % 60).padStart(2, "0");
+  const h = String(Math.floor(min / 60)).padStart(2, '0');
+  const m = String(min % 60).padStart(2, '0');
   return `${h}:${m}`;
 }
 
-/**
- * 실제 셔틀 시간표 자동 생성
- * 규정 기반:
- *  - 운영시간 08:30 ~ 17:30
- *  - 10분 간격
- *  - 12:00 ~ 13:00 운휴
- */
+// 08:30~17:30, 10분 간격, 12:00~13:00 운휴. 공식 시간표와 대조하지 못한 값이다.
 function generateTimetable() {
-  const start = timeToMinutes(8, 30);
-  const end = timeToMinutes(17, 30);
-  const interval = 10; // 10분 간격
+  const timetable = [];
 
-  const lunchStart = timeToMinutes(12, 0);
-  const lunchEnd = timeToMinutes(13, 0);
-
-  let timetable = [];
-
-  for (let t = start; t <= end; t += interval) {
-    // 12:00~13:00 운휴
-    if (t >= lunchStart && t < lunchEnd) continue;
-
+  for (let t = 8 * 60 + 30; t <= 17 * 60 + 30; t += 10) {
+    if (t >= 12 * 60 && t < 13 * 60) continue;
     timetable.push(minutesToHHMM(t));
   }
 
   return timetable;
 }
 
-// 실제 시간표
 const TIMETABLE = generateTimetable();
+const TIMETABLE_MINUTES = TIMETABLE.map((time) => {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+});
 
-/**
- * 현재 시간 기준 막차 정보 계산
- */
-function getLastBusInfo() {
-  const now = new Date();
-  const evaluatedAt = now.toISOString();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const timetableMinutes = TIMETABLE.map((t) => {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-  });
+// 운행 여부를 알 수 없는 날: 주말, 그리고 SHUTTLE_UNCONFIRMED_DATES(공휴일·방학 등)
+function getUnconfirmedReason({ date, weekday }) {
+  if (weekday === 'Sat' || weekday === 'Sun') return 'WEEKEND';
 
-  const first = timetableMinutes[0];
-  const last = timetableMinutes[timetableMinutes.length - 1];
+  const listed = (process.env.SHUTTLE_UNCONFIRMED_DATES || '')
+    .split(',')
+    .map((value) => value.trim());
 
-  // 1) 첫차 이전
-  if (currentMinutes < first) {
-    return {
-      status: "BEFORE_FIRST",
-      reasonCode: "BEFORE_FIRST_BUS",
-      isLastBus: false,
-      minutesToNext: first - currentMinutes,
-      nextBusTime: minutesToHHMM(first),
-      lastBusTime: minutesToHHMM(last),
-      serverTime: evaluatedAt,
-      evaluatedAt,
-    };
+  return listed.includes(date) ? 'LISTED_DATE' : null;
+}
+
+function getLastBusInfo(now = new Date()) {
+  const kst = toKst(now);
+  const base = {
+    isLastBus: false,
+    minutesToNext: null,
+    nextBusTime: null,
+    lastBusTime: TIMETABLE[TIMETABLE.length - 1],
+    scheduleVerified: false,
+    evaluatedAt: now.toISOString()
+  };
+
+  const unconfirmedReason = getUnconfirmedReason(kst);
+  if (unconfirmedReason) {
+    return { ...base, status: 'UNCONFIRMED', reasonCode: unconfirmedReason, lastBusTime: null };
   }
 
-  // 2) 막차 이후
-  if (currentMinutes > last) {
-    return {
-      status: "AFTER_LAST",
-      reasonCode: "SERVICE_ENDED",
-      isLastBus: false,
-      minutesToNext: null,
-      nextBusTime: null,
-      lastBusTime: minutesToHHMM(last),
-      serverTime: evaluatedAt,
-      evaluatedAt,
-    };
+  const next = TIMETABLE_MINUTES.find((time) => time >= kst.minutes);
+
+  if (next === undefined) {
+    return { ...base, status: 'AFTER_LAST', reasonCode: 'SERVICE_ENDED' };
   }
 
-  // 3) 운영 중 — 다음 버스 찾기
-  let nextBus = null;
-  for (let t of timetableMinutes) {
-    if (t >= currentMinutes) {
-      nextBus = t;
-      break;
-    }
+  const upcoming = {
+    ...base,
+    minutesToNext: next - kst.minutes,
+    nextBusTime: minutesToHHMM(next)
+  };
+
+  if (kst.minutes < TIMETABLE_MINUTES[0]) {
+    return { ...upcoming, status: 'BEFORE_FIRST', reasonCode: 'BEFORE_FIRST_BUS' };
   }
 
-  const isLastBus = nextBus === last;
+  const isLastBus = next === TIMETABLE_MINUTES[TIMETABLE_MINUTES.length - 1];
 
   return {
-    status: isLastBus ? "LAST_BUS" : "NORMAL",
-    reasonCode: isLastBus ? "FINAL_BUS" : "REGULAR_SERVICE",
+    ...upcoming,
     isLastBus,
-    minutesToNext: nextBus - currentMinutes,
-    nextBusTime: minutesToHHMM(nextBus),
-    lastBusTime: minutesToHHMM(last),
-    serverTime: evaluatedAt,
-    evaluatedAt,
+    status: isLastBus ? 'LAST_BUS' : 'NORMAL',
+    reasonCode: isLastBus ? 'FINAL_BUS' : 'REGULAR_SERVICE'
   };
 }
 
-module.exports = {
-  getLastBusInfo,
-  TIMETABLE,
-  generateTimetable,
-};
+module.exports = { getLastBusInfo, generateTimetable, TIMETABLE };

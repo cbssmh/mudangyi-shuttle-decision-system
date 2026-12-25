@@ -23,7 +23,7 @@ const updateBusLocationAndStatus = async (busId, latitude, longitude, passengerC
         // 주의: DB 컬럼명은 snake_case 유지
         const logQuery = `
             INSERT INTO bus_log (bus_id, lat, lng, passenger_count, is_lunch_mode, created_at)
-            VALUES (?, ?, ?, ?, ?, NOW())
+            VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())
         `;
         // 배열 내 변수명은 camelCase로 전달
         await conn.query(logQuery, [busId, latitude, longitude, passengerCount, isLunchMode]);
@@ -32,7 +32,7 @@ const updateBusLocationAndStatus = async (busId, latitude, longitude, passengerC
         // 주의: DB 컬럼명은 snake_case 유지
         const statusQuery = `
             INSERT INTO bus_status (bus_id, current_lat, current_lng, passenger_count, is_lunch_mode, last_updated)
-            VALUES (?, ?, ?, ?, ?, NOW())
+            VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE
                 current_lat = VALUES(current_lat),
                 current_lng = VALUES(current_lng),
@@ -68,7 +68,12 @@ const updateBusLocationAndStatus = async (busId, latitude, longitude, passengerC
  */
 const getAllBusStatuses = async () => {
     try {
-        const query = 'SELECT bus_id, current_lat, current_lng, passenger_count, is_lunch_mode, last_updated FROM bus_status';
+        const query = `
+            SELECT bus_id, current_lat, current_lng, passenger_count, is_lunch_mode,
+                   DATE_FORMAT(last_updated, '%Y-%m-%dT%H:%i:%sZ') AS last_updated,
+                   TIMESTAMPDIFF(SECOND, last_updated, UTC_TIMESTAMP()) AS age_seconds
+            FROM bus_status
+        `;
         const [rows] = await getPool().query(query);
         return rows;
     } catch (error) {
@@ -118,7 +123,7 @@ const updateBusStatusOnly = async (busId, passengerChange, isLunchMode) => {
         // 2. bus_status 업데이트
         const updateQuery = `
             UPDATE bus_status
-            SET passenger_count = ?, is_lunch_mode = ?, last_updated = NOW()
+            SET passenger_count = ?, is_lunch_mode = ?, last_updated = last_updated
             WHERE bus_id = ?
         `;
         // 배열 내 변수명은 camelCase로 전달
@@ -127,7 +132,7 @@ const updateBusStatusOnly = async (busId, passengerChange, isLunchMode) => {
         // 3. bus_log에 상태 변경 이력 기록 (위치 정보는 변경되지 않으므로 기존 값 사용)
         const logQuery = `
             INSERT INTO bus_log (bus_id, lat, lng, passenger_count, is_lunch_mode, created_at)
-            VALUES (?, ?, ?, ?, ?, NOW())
+            VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())
         `;
         // 조회된 DB 컬럼명(current_lat, current_lng)을 사용하여 로그에 기록
         await conn.query(logQuery, [busId, busStatus.current_lat, busStatus.current_lng, newPassengers, isLunchMode]);
@@ -157,25 +162,8 @@ const updateBusStatusOnly = async (busId, passengerChange, isLunchMode) => {
     }
 };
 
-/**
- * 특정 버스의 현재 상태(인원 등)를 조회합니다. (검증 로직용)
- * @param {string} busId 
- */
-const getBusStatus = async (busId) => {
-    try {
-        const query = 'SELECT passenger_count, is_lunch_mode FROM bus_status WHERE bus_id = ?';
-        // mysql2는 [rows] 배열 구조 분해 할당을 사용
-        const [rows] = await getPool().query(query, [busId]);
-        return rows[0]; // 버스 정보 객체 하나만 반환
-    } catch (error) {
-        console.error("버스 상태 조회 실패:", error);
-        throw new Error("DB 조회 오류");
-    }
-};
-
 module.exports = {
     updateBusLocationAndStatus,
     getAllBusStatuses,
-    updateBusStatusOnly,
-    getBusStatus
+    updateBusStatusOnly
 };

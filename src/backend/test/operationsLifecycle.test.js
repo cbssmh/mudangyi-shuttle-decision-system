@@ -1,8 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const errorHandler = require('../middlewares/errorHandler');
-
 function mockModule(modulePath, exports) {
     require.cache[modulePath] = {
         id: modulePath,
@@ -28,20 +26,10 @@ function createMockRes() {
     };
 }
 
-function handleError(err) {
-    const res = createMockRes();
-    errorHandler(err, {}, res, (nextErr) => {
-        throw nextErr;
-    });
-    return res;
-}
-
 function clearAppModules() {
     [
         '../app',
         '../routes/healthRoute',
-        '../routes/notificationRoutes',
-        '../services/fcmService',
         '../config/db'
     ].forEach((moduleName) => {
         try {
@@ -51,64 +39,6 @@ function clearAppModules() {
         }
     });
 }
-
-test('FCM_ENABLED=false allows app import without Firebase credentials and returns disabled response', () => {
-    const originalFcmEnabled = process.env.FCM_ENABLED;
-    process.env.FCM_ENABLED = 'false';
-    clearAppModules();
-
-    try {
-        assert.doesNotThrow(() => require('../app'));
-        const notificationRoutes = require('../routes/notificationRoutes');
-
-        let routeError;
-        notificationRoutes.ensureNotificationAvailable({}, {}, (err) => {
-            routeError = err;
-        });
-        const res = handleError(routeError);
-
-        assert.equal(res.statusCode, 503);
-        assert.equal(res.body.success, false);
-        assert.equal(res.body.error.code, 'NOTIFICATION_DISABLED');
-    } finally {
-        if (originalFcmEnabled === undefined) {
-            delete process.env.FCM_ENABLED;
-        } else {
-            process.env.FCM_ENABLED = originalFcmEnabled;
-        }
-        clearAppModules();
-    }
-});
-
-test('FCM_ENABLED=true without credentials returns unavailable response without blocking app import', () => {
-    const originalFcmEnabled = process.env.FCM_ENABLED;
-    process.env.FCM_ENABLED = 'true';
-    clearAppModules();
-
-    try {
-        assert.doesNotThrow(() => require('../app'));
-        const notificationRoutes = require('../routes/notificationRoutes');
-
-        let routeError;
-        notificationRoutes.ensureNotificationAvailable({}, {}, (err) => {
-            routeError = err;
-        });
-        const res = handleError(routeError);
-
-        assert.equal(res.statusCode, 503);
-        assert.equal(res.body.success, false);
-        assert.equal(res.body.error.code, 'NOTIFICATION_UNAVAILABLE');
-        assert.equal(JSON.stringify(res.body).includes('serviceAccountKey'), false);
-        assert.equal(JSON.stringify(res.body).includes('stack'), false);
-    } finally {
-        if (originalFcmEnabled === undefined) {
-            delete process.env.FCM_ENABLED;
-        } else {
-            process.env.FCM_ENABLED = originalFcmEnabled;
-        }
-        clearAppModules();
-    }
-});
 
 test('live health endpoint returns 200 without checking dependencies', () => {
     clearAppModules();

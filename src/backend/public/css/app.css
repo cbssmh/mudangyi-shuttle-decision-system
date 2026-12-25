@@ -1,0 +1,19 @@
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #f8f9fa;
+       font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; color: #212529; }
+#last-bus-banner { background: #c92a2a; color: #fff; text-align: center; padding: 12px; font-weight: 700; }
+[hidden] { display: none !important; }
+#decision { background: #fff; padding: 16px 20px; box-shadow: 0 2px 8px rgba(0,0,0,.08); z-index: 1; }
+#decision p { margin: 4px 0; }
+.headline { font-size: 22px; font-weight: 800; color: #004098; }
+.note, .meta { font-size: 12px; color: #6c757d; }
+.walk { font-size: 15px; }
+.walk input { width: 56px; font-size: 15px; padding: 4px; }
+#compare { font-weight: 700; min-height: 1.2em; }
+#map { flex: 1; min-height: 200px; }
+#map-fallback { padding: 20px; color: #6c757d; }
+.map-label { background: #fff; border: 1px solid #004098; border-radius: 8px; padding: 3px 6px;
+             font-size: 11px; font-weight: 700; white-space: nowrap; text-align: center; }
+.bus-marker { position: relative; width: 40px; height: 40px; }
+.bus-marker img { width: 100%; height: 100%; object-fit: contain; }
+.bus-marker span { position: absolute; top: -2px; right: -2px; width: 18px; height: 18px; border: 2px solid #004098;
+                   border-radius: 50%; background: #fff; color: #004098; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }

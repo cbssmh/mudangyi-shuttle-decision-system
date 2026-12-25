@@ -5,14 +5,12 @@ services:
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: mudangyi
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--silent"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "--silent"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -36,9 +34,8 @@ services:
       DB_PASSWORD: ""
       DB_DATABASE: mudangyi
       DB_PORT: 3306
-      FCM_ENABLED: "false"
     ports:
-      - "65025:65025"
+      - "127.0.0.1:65025:65025"
     healthcheck:
       test:
         [

@@ -13,10 +13,11 @@ CREATE TABLE IF NOT EXISTS bus_status (
   bus_id VARCHAR(64) NOT NULL,
   current_lat DECIMAL(10,7) NOT NULL,
   current_lng DECIMAL(10,7) NOT NULL,
-  -- The application enforces 0..45 passenger capacity in validators and the row-locked station transaction.
+  -- The application enforces 0..45 passenger capacity in validators and the row-locked passenger count transaction.
   passenger_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
   -- Stored as 0/1 because mysql2 receives JavaScript booleans as SQL-compatible tinyints.
   is_lunch_mode TINYINT(1) NOT NULL DEFAULT 0,
+  -- UTC. Time of the last location report; passenger-only updates do not change it.
   last_updated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (bus_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -32,34 +33,4 @@ CREATE TABLE IF NOT EXISTS bus_log (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
   -- No FK to bus_status: the current first-time location transaction inserts bus_log before upserting bus_status.
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS station (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name VARCHAR(100) NOT NULL,
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS station_waiting_status (
-  station_id INT UNSIGNED NOT NULL,
-  waiting_count INT UNSIGNED NOT NULL DEFAULT 0,
-  -- Views currently understand Korean labels such as '양호', '보통', '혼잡';
-  -- one mobile-oriented view also accepts low/medium/high. The app does not centralize this as an enum.
-  level_label VARCHAR(20) NOT NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (station_id),
-  CONSTRAINT fk_station_waiting_status_station
-    FOREIGN KEY (station_id)
-    REFERENCES station (id)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS fcm_tokens (
-  -- FCM registration tokens are treated as opaque ASCII identifiers and must be unique for ON DUPLICATE KEY UPDATE.
-  token VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  device_info TEXT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -14,6 +14,7 @@ async function readyHandler(req, res) {
 
     try {
         conn = await getPool().getConnection();
+        if (conn.ping) await conn.ping();
         res.status(200).json({
             status: 'ready',
             dependencies: {
