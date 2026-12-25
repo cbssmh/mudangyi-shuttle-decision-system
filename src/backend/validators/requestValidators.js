@@ -97,31 +97,8 @@ const busIdSchema = z.any().transform((value, ctx) => {
     return trimmed;
 });
 
-const positiveIdSchema = numericField({
-    name: 'id',
-    label: 'Station ID',
-    min: 1,
-    max: Number.MAX_SAFE_INTEGER,
-    integer: true
-});
-
 const booleanSchema = z.boolean({
     error: 'Value must be a boolean.'
-});
-
-const requiredTextSchema = (label) => z.string()
-    .transform((value) => value.trim())
-    .pipe(z.string().min(1, `${label} is required.`));
-
-const dateQuerySchema = z.object({
-    date: z.string()
-        .trim()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must use YYYY-MM-DD format.')
-        .refine((value) => {
-            const parsed = new Date(`${value}T00:00:00.000Z`);
-            return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-        }, 'Date must be a valid calendar date.')
-        .optional()
 });
 
 const busLocationSchema = z.object({
@@ -160,10 +137,6 @@ const stationCountSchema = z.object({
     is_lunch_mode: booleanSchema
 });
 
-const stationIdParamsSchema = z.object({
-    id: positiveIdSchema
-});
-
 const weatherQuerySchema = z.object({
     lat: optionalNumericField({
         name: 'lat',
@@ -177,16 +150,6 @@ const weatherQuerySchema = z.object({
         min: -180,
         max: 180
     })
-});
-
-const registerTokenSchema = z.object({
-    token: requiredTextSchema('Token'),
-    deviceInfo: z.any().optional().nullable()
-});
-
-const sendNotificationSchema = z.object({
-    title: requiredTextSchema('Title'),
-    body: requiredTextSchema('Body')
 });
 
 function formatValidationDetails(error) {
@@ -215,20 +178,14 @@ function validate(source, target, schema) {
 }
 
 const validateBody = (schema) => validate('body', 'validatedBody', schema);
-const validateParams = (schema) => validate('params', 'validatedParams', schema);
 const validateQuery = (schema) => validate('query', 'validatedQuery', schema);
 
 module.exports = {
     MAX_PASSENGERS,
     busLocationSchema,
     stationCountSchema,
-    stationIdParamsSchema,
     weatherQuerySchema,
-    dateQuerySchema,
-    registerTokenSchema,
-    sendNotificationSchema,
     validateBody,
-    validateParams,
     validateQuery,
     formatValidationDetails
 };

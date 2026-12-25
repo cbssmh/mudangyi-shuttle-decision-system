@@ -1,11 +1,7 @@
-require('dotenv').config(); // [추가] FCM, 날씨 API 키 로딩을 위해 최상단에 추가
+require('dotenv').config();
 
 const app = require('./app');
 const { getPool } = require('./config/db'); // [팀 코드 유지] DB 연결 확인용
-const {
-    startNotificationScheduler,
-    stopNotificationScheduler
-} = require('./services/autoNotificationService'); // [추가] 알림 서비스
 const logger = require('./utils/logger');
 
 
@@ -36,10 +32,6 @@ function createShutdownHandler(server, pool = getPool()) {
         logger.info('graceful_shutdown.started', 'Graceful shutdown started.', { signal });
 
         try {
-            const schedulerResult = stopNotificationScheduler();
-            if (schedulerResult.stopped === false) {
-                logger.info('notification.disabled', 'Notification scheduler already disabled or not running.');
-            }
             await closeHttpServer(server);
             logger.info('http_server.closed', 'HTTP server closed.');
             await pool.end();
@@ -70,7 +62,6 @@ const startServer = async () => {
                 port: Number(PORT),
                 host: '0.0.0.0'
             });
-            startNotificationScheduler();
         });
 
         const shutdown = createShutdownHandler(server);
@@ -92,7 +83,9 @@ const startServer = async () => {
 };
 
 if (require.main === module) {
-    startServer();
+    startServer().then((server) => {
+        if (!server) process.exitCode = 1;
+    });
 }
 
 module.exports = {

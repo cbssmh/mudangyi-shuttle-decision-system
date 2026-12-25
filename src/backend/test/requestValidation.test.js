@@ -4,10 +4,7 @@ const test = require('node:test');
 const {
     busLocationSchema,
     stationCountSchema,
-    stationIdParamsSchema,
     weatherQuerySchema,
-    registerTokenSchema,
-    sendNotificationSchema,
     validateBody
 } = require('../validators/requestValidators');
 
@@ -109,28 +106,12 @@ test('boolean validation accepts JSON booleans and rejects ambiguous values', ()
     assertSchemaRejected(stationCountSchema, validStationCount({ is_lunch_mode: 1 }), 'is_lunch_mode');
 });
 
-test('route parameter validation accepts only positive station IDs', () => {
-    assert.deepEqual(assertSchemaAccepted(stationIdParamsSchema, { id: '12' }), { id: 12 });
-
-    assertSchemaRejected(stationIdParamsSchema, { id: '12abc' }, 'id');
-    assertSchemaRejected(stationIdParamsSchema, { id: '0' }, 'id');
-    assertSchemaRejected(stationIdParamsSchema, { id: '-1' }, 'id');
-    assertSchemaRejected(stationIdParamsSchema, { id: '' }, 'id');
-});
-
 test('query/body validation rejects malformed optional inputs', () => {
     assert.deepEqual(assertSchemaAccepted(weatherQuerySchema, {}), {});
     assert.deepEqual(assertSchemaAccepted(weatherQuerySchema, { lat: '37.1', lon: '127.2' }), { lat: 37.1, lon: 127.2 });
     assertSchemaRejected(weatherQuerySchema, { lat: '' }, 'lat');
     assertSchemaRejected(weatherQuerySchema, { lon: '127abc' }, 'lon');
     assertSchemaRejected(weatherQuerySchema, { lat: 91 }, 'lat');
-
-    assert.equal(assertSchemaAccepted(registerTokenSchema, { token: '  abc  ' }).token, 'abc');
-    assertSchemaRejected(registerTokenSchema, { token: '   ' }, 'token');
-
-    assertSchemaAccepted(sendNotificationSchema, { title: 'Notice', body: 'Last bus soon' });
-    assertSchemaRejected(sendNotificationSchema, { title: '', body: 'Body' }, 'title');
-    assertSchemaRejected(sendNotificationSchema, { title: 'Title', body: '' }, 'body');
 });
 
 test('route-level validation returns HTTP 400 with field details before handler runs', () => {

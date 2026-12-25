@@ -14,7 +14,6 @@ exports.getBusStatus = async (req, res, next) => {
     res.json(result);
 
   } catch (err) {
-    console.error('[Weather API Error]:', err.message);
     return next(new AppError(
       'Weather service is unavailable.',
       502,

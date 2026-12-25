@@ -87,7 +87,7 @@ The planned AI module would work as a separate analysis component:
     Camera → AI Server → Main Server → Client
 
 - Planned AI server returns congestion results via API
-- Main server integration is not implemented; the current backend uses a placeholder congestion service
+- Main server integration is not implemented
 
 ---
 
